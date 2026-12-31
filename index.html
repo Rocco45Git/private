@@ -74,6 +74,7 @@ dd{margin:0}
     <button id="bValve" hidden>Valve: open (X)</button>
     <button id="bVR">VR headset</button>
     <button id="bPark">Parking brake (P)</button>
+    <button id="bHome">House (Y)</button>
     <button id="bDrift">Drift hills: off</button>
     <button id="bPhoto">Photoreal beta: off (U)</button>
     <button id="bPhone">Phone mode: off</button>
@@ -127,6 +128,125 @@ dd{margin:0}
   </div></div>
 </div>
 <script>
+/* ---------- opening cinematic: RH Games, then Sunbreak Road ---------- */
+(function(){
+  var over=document.createElement('canvas');
+  over.id='splash';
+  over.setAttribute('aria-label','RH Games presents Sunbreak Road. Press to skip.');
+  over.style.cssText='position:fixed;top:0;left:0;width:100%;height:100%;z-index:99;background:#000;cursor:pointer;display:block';
+  document.body.appendChild(over);
+  var g=over.getContext('2d'),W=0,H=0,t0=null,done=false;
+  var FONT='"Barlow Condensed","Arial Narrow",Arial,sans-serif';
+  function cl(v){return v<0?0:v>1?1:v;}
+  function ease(v){v=cl(v);return v*v*(3-2*v);}
+  function spaced(text,x,y,gap){ /* letter by letter, centred */
+    var w=0,i;for(i=0;i<text.length;i++)w+=g.measureText(text[i]).width+(i?gap:0);
+    var k=Math.min(1,W*.88/w),at=-w/2; /* wide fallback fonts and narrow screens: squeeze to fit */
+    g.save();g.translate(x,y);g.scale(k,k);g.textAlign='left';
+    for(i=0;i<text.length;i++){g.fillText(text[i],at,0);at+=g.measureText(text[i]).width+gap;}
+    g.restore();
+    return w*k;
+  }
+  function glow(x,y,r,rgb,a){
+    var k=g.createRadialGradient(x,y,0,x,y,r);k.addColorStop(0,'rgba('+rgb+','+a+')');k.addColorStop(1,'rgba('+rgb+',0)');
+    g.fillStyle=k;g.fillRect(x-r,y-r,r*2,r*2);
+  }
+  function studio(t){ /* 0 to 3 seconds */
+    var a=ease(t/.8)*(1-ease((t-2.4)/.55)),u=Math.min(W,H*1.6);
+    var sweep=ease((t-.25)/1.5),x=W*(-.2+1.4*sweep);
+    glow(x,H/2,u*.3,'255,170,70',.5*a);
+    g.fillStyle='rgba(255,205,130,'+(.8*a*(1-ease((t-1.4)/.6)))+')';g.fillRect(x-u*.25,H/2-1,u*.5,2);
+    g.globalAlpha=a;g.textBaseline='middle';
+    g.font='700 '+Math.round(u*.13)+'px '+FONT;
+    g.fillStyle='#fff3df';
+    spaced('RH GAMES',W/2,H/2-u*.012,u*(.05-.035*ease(t/2)));
+    var lw=u*.5*ease((t-.7)/.9);
+    g.fillStyle='#ff9b3d';g.fillRect(W/2-lw/2,H/2+u*.07,lw,Math.max(2,u*.006));
+    g.font='400 '+Math.round(u*.028)+'px '+FONT;g.fillStyle='#cbb99a';
+    g.globalAlpha=a*ease((t-1.1)/.6);spaced('PRESENTS',W/2,H/2+u*.12,u*.016);
+    g.globalAlpha=1;
+  }
+  function tree(x,base,s,pine){
+    g.fillRect(x-s*.04,base-s*.45,s*.08,s*.45);g.beginPath();
+    if(pine){g.moveTo(x,base-s*1.15);g.lineTo(x+s*.28,base-s*.25);g.lineTo(x-s*.28,base-s*.25);}
+    else{g.arc(x,base-s*.66,s*.3,0,6.283);}
+    g.fill();
+  }
+  function road(t){ /* 0 to 5.5 seconds: sunrise, the drive, the title */
+    var hz=H*.56,cx=W/2,u=Math.min(W,H*1.6),rise=ease(t/3.2),i;
+    var sky=g.createLinearGradient(0,0,0,hz);
+    sky.addColorStop(0,'#0d1330');sky.addColorStop(.6,'#7b3f5c');sky.addColorStop(1,'#ff9f4a');
+    g.fillStyle=sky;g.fillRect(0,0,W,hz+1);
+    var sy=hz+u*.06-u*.17*rise;
+    glow(cx,sy,u*.55,'255,190,100',.75);
+    g.save();g.translate(cx,sy);g.rotate(t*.06);g.fillStyle='rgba(255,215,150,'+(.09*rise)+')';
+    for(i=0;i<14;i++){g.rotate(6.283/14);g.beginPath();g.moveTo(0,0);g.lineTo(u*.9,-u*.045);g.lineTo(u*.9,u*.045);g.fill();}
+    g.restore();
+    g.fillStyle='#fff0cf';g.beginPath();g.arc(cx,sy,u*.075,0,6.283);g.fill();
+    g.fillStyle='#14100c';g.fillRect(0,hz,W,H-hz);
+    g.fillStyle='#231d1b';g.beginPath();g.moveTo(cx-u*.012,hz);g.lineTo(cx+u*.012,hz);g.lineTo(cx+W*.62,H);g.lineTo(cx-W*.62,H);g.fill();
+    var shine=g.createLinearGradient(0,hz,0,H);shine.addColorStop(0,'rgba(255,170,80,.55)');shine.addColorStop(1,'rgba(255,170,80,0)');
+    g.fillStyle=shine;g.beginPath();g.moveTo(cx-u*.008,hz);g.lineTo(cx+u*.008,hz);g.lineTo(cx+u*.1,H);g.lineTo(cx-u*.1,H);g.fill();
+    /* lane dashes and trees rushing past */
+    for(i=0;i<12;i++){
+      var k=((i/12+t*.55)%1),d=k*k*k,y=hz+(H-hz)*d,y2=hz+(H-hz)*Math.min(1,d*1.28),w=1+u*.012*d,w2=1+u*.012*d*1.28;
+      g.fillStyle='#ffc861';g.beginPath();g.moveTo(cx-w/2,y);g.lineTo(cx+w/2,y);g.lineTo(cx+w2/2,y2);g.lineTo(cx-w2/2,y2);g.fill();
+    }
+    g.fillStyle='#0b0908';
+    var list=[];for(i=0;i<22;i++)list.push([((Math.floor(i/2)/11+t*.22)%1),i%2?1:-1,i]);
+    list.sort(function(a,b){return a[0]-b[0];});
+    for(i=0;i<list.length;i++){var q=list[i][0],p=q*q*q;tree(cx+list[i][1]*(u*.04+W*.85*p),hz+(H-hz)*p*.9+2,u*(.02+.75*p),list[i][2]%3===0);}
+    /* the car, pulling away */
+    var away=ease((t-.2)/4),s=u*(.34-.27*away),by=H*.93-(H*.93-hz-u*.012)*away;
+    g.fillStyle='#08070a';
+    g.fillRect(cx-s*.46,by-s*.13,s*.14,s*.14);g.fillRect(cx+s*.32,by-s*.13,s*.14,s*.14);
+    g.beginPath();g.moveTo(cx-s*.5,by-s*.07);g.lineTo(cx-s*.5,by-s*.27);g.lineTo(cx-s*.33,by-s*.3);g.lineTo(cx-s*.24,by-s*.47);g.lineTo(cx+s*.24,by-s*.47);g.lineTo(cx+s*.33,by-s*.3);g.lineTo(cx+s*.5,by-s*.27);g.lineTo(cx+s*.5,by-s*.07);g.fill();
+    g.strokeStyle='rgba(255,185,100,.8)';g.lineWidth=Math.max(1,s*.008);g.beginPath();g.moveTo(cx-s*.33,by-s*.3);g.lineTo(cx-s*.24,by-s*.47);g.lineTo(cx+s*.24,by-s*.47);g.lineTo(cx+s*.33,by-s*.3);g.stroke();
+    for(i=-1;i<2;i+=2){glow(cx+i*s*.36,by-s*.2,s*.22,'255,40,25',.8);g.fillStyle='#ff4a30';g.fillRect(cx+i*s*.36-s*.07,by-s*.22,s*.14,s*.04);}
+    /* title */
+    var tt=t-1.5;
+    if(tt>0){
+      var in_=ease(tt/.55),size=Math.round(Math.min(u*.14,W*.14)*(1+.7*(1-in_))),ty=H*.27;
+      g.globalAlpha=in_;g.textBaseline='middle';g.font='italic 700 '+size+'px '+FONT;
+      g.fillStyle='rgba(0,0,0,.45)';spaced('SUNBREAK ROAD',cx+size*.04,ty+size*.05,size*.03);
+      var fill=g.createLinearGradient(0,-size/2,0,size/2);fill.addColorStop(0,'#fffaf0');fill.addColorStop(.55,'#ffd48a');fill.addColorStop(1,'#ff7a2a');
+      g.fillStyle=fill;var tw=spaced('SUNBREAK ROAD',cx,ty,size*.03);
+      g.globalAlpha=1;
+      var gl_=(tt-.6)/.9;
+      if(gl_>0&&gl_<1){glow(cx-tw/2+tw*gl_,ty-size*.3,size*.9,'255,255,235',.8*Math.sin(gl_*3.1416));}
+      var line=tw*ease((tt-.4)/.8);g.fillStyle='#ff9b3d';g.fillRect(cx-line/2,ty+size*.62,line,Math.max(2,u*.004));
+    }
+    if(t>1.5&&t<1.8){g.fillStyle='rgba(255,236,200,'+(1-(t-1.5)/.3)*.7+')';g.fillRect(0,0,W,H);}
+    var fade=1-ease(t/.6)+ease((t-4.9)/.6);
+    if(fade>0){g.fillStyle='rgba(0,0,0,'+cl(fade)+')';g.fillRect(0,0,W,H);}
+  }
+  function finish(){
+    if(done)return;done=true;
+    removeEventListener('keydown',key,true);removeEventListener('keyup',eat,true);
+    if(over.parentNode)over.parentNode.removeChild(over);
+  }
+  function eat(e){e.stopPropagation();}
+  function key(e){e.stopPropagation();e.preventDefault();if(t0!==null&&Date.now()-t0>400)finish();}
+  addEventListener('keydown',key,true);addEventListener('keyup',eat,true);
+  over.addEventListener('click',function(){finish();});
+  function frame(){
+    if(done)return;
+    if(t0===null)t0=Date.now();
+    var t=(Date.now()-t0)/1000;
+    var w=Math.min(1280,over.clientWidth||innerWidth),h=Math.round(w*(over.clientHeight||innerHeight)/(over.clientWidth||innerWidth));
+    if(w!==W||h!==H){W=over.width=w;H=over.height=h;}
+    g.fillStyle='#000';g.fillRect(0,0,W,H);
+    if(t<3)studio(t);else road(t-3);
+    var bar=H*.09;g.fillStyle='#000';g.fillRect(0,0,W,bar);g.fillRect(0,H-bar,W,bar);
+    g.font='400 '+Math.max(11,Math.round(H*.022))+'px '+FONT;g.textAlign='right';g.textBaseline='middle';g.fillStyle='rgba(255,243,223,.5)';
+    if(t>.6)g.fillText('Press to skip',W-16,H-bar/2);
+    var pads=[];try{pads=navigator.getGamepads?navigator.getGamepads():[];}catch(e){}
+    for(var i=0;i<pads.length;i++){var p=pads[i];if(p&&p.buttons[0]&&p.buttons[0].pressed&&t>.4){finish();return;}}
+    if(t>8.5){finish();return;}
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
 'use strict';
 /* ---------- maths ---------- */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -1002,7 +1122,20 @@ var DRIFT=false; /* drift hills: tighter sweepers, and the whole land rolls */
 const roadX=s=>s<-10000?0:(DRIFT?14*Math.sin(s/38):0)+ /* far off: the dead-straight drag strip */18*Math.sin(s/140)+9*Math.sin(s/61+1.3)-9*Math.sin(1.3);
 const roadSlope=s=>s<-10000?0:(DRIFT?14/38*Math.cos(s/38):0)+18/140*Math.cos(s/140)+9/61*Math.cos(s/61+1.3);
 const roadHeading=s=>Math.atan(roadSlope(s));
-const railSide=i=>{const r=rng(i*977+13)();return r<0.2?-1:r<0.4?1:0;};
+/* buildings stand beside the road at fixed places; trees and rails make way for them */
+const SITE_GAP=240,SITE_KINDS=['gas','house','diner','shop','house','garage'];
+function siteAt(n){
+  if(n===-1)return{n,s:-180,side:-1,kind:'home'};
+  const kind=SITE_KINDS[((n%6)+6)%6];
+  return{n,s:n*SITE_GAP+60,side:kind==='house'&&(n&2)?1:-1,kind};
+}
+function siteNear(s,side,range){
+  if(s<-9000)return false;
+  const a=siteAt(Math.round((s-60)/SITE_GAP));
+  return Math.abs(s-a.s)<range&&a.side===side;
+}
+const isVan=n=>n==='van'||n==='rv';
+const railSide=i=>{const r=rng(i*977+13)(),side=r<0.2?-1:r<0.4?1:0;return side&&siteNear(i*CHUNK+20,side,36)?0:side;};
 
 function buildChunk(i){
   const r=rng(1000+i*7919),data=[],trunks=[];
@@ -1017,8 +1150,10 @@ function buildChunk(i){
     quad([P(a,-8.2,0),P(a,8.2,0),P(b,8.2,0),P(b,-8.2,0)],up,[[-8.2,a],[8.2,a],[8.2,b],[-8.2,b]],white,0);
     for(const side of[-1,1]){
       const ds=[8.2,10,16,34,70,140],ys=[0,-0.06,0.05,0.5,2.2,7];
+      /* the land is levelled under buildings, so grass never pokes up through their floors */
+      const lv=(s,j)=>ds[j]<=34&&siteNear(s,side,11)?-.03:ys[j];
       for(let j=0;j<ds.length-1;j++)
-        quad([P(a,side*ds[j],ys[j]),P(a,side*ds[j+1],ys[j+1]),P(b,side*ds[j+1],ys[j+1]),P(b,side*ds[j],ys[j])],up,[[0,0],[1,0],[1,1],[0,1]],white,1);
+        quad([P(a,side*ds[j],lv(a,j)),P(a,side*ds[j+1],lv(a,j+1)),P(b,side*ds[j+1],lv(b,j+1)),P(b,side*ds[j],lv(b,j))],up,[[0,0],[1,0],[1,1],[0,1]],white,1);
     }
   }
   const ground=d=>{const a=Math.abs(d);return a<16?0:a<34?lerp(.05,.5,(a-16)/18):a<70?lerp(.5,2.2,(a-34)/36):2.2;};
@@ -1063,13 +1198,14 @@ function buildChunk(i){
   for(const side of[-1,1]){
     /* roadside row, with gaps the sun can burst through */
     for(let s=s0+r()*4;s<s0+CHUNK;s+=4.6+r()*5){
-      if(r()<(side>0?.34:.14))continue;
+      if(r()<(side>0?.34:.14)||siteNear(s,side,17))continue;
       const d=side*(10.6+r()*3.4),base=P(s,d,-.1);
       if(r()<.72)broadleaf(base,.85+r()*.45,30);else pine(base,.8+r()*.4,3);
       trunks.push({x:base[0],z:base[2],r:.3});
     }
     for(let k=0;k<13;k++){
       const s=s0+r()*CHUNK,d=side*(16+r()*20);
+      if(siteNear(s,side,18)&&Math.abs(d)<25)continue;
       const base=P(s,d,ground(d)-.2);
       if(Math.abs(d)<18.5)trunks.push({x:base[0],z:base[2],r:.3});
       if(r()<.5)broadleaf(base,.9+r()*.5,16);else pine(base,.9+r()*.5,2);
@@ -1168,6 +1304,8 @@ const STYLES={
     belt:[[-2.25,.96],[-1,1.0],[1,.93],[2.25,.8]],roof:.62,rearGlass:[-1.45,-.86],win:[[-1.0,-.19],[-.09,.72]],wind:[.36,1.06]},
   hatch:{top:[[-2.0,.84],[-1.94,1.08],[-1.62,1.44],[-.5,1.53],[.3,1.48],[1.1,1.02],[1.78,.90],[2.0,.79],[2.08,.74]],
     belt:[[-2.25,1.02],[-1,1.02],[1,.95],[2.25,.82]],roof:.65,rearGlass:[-1.9,-1.6],win:[[-1.4,-.35],[-.24,.72]],wind:[.34,1.08]},
+  rv:{top:[[-3.4,1.0],[-3.34,2.4],[-3.0,2.52],[.45,2.52],[.58,1.94],[1.0,1.82],[1.62,1.17],[2.1,1.02],[2.3,.78]],
+    belt:[[-3.4,1.12],[.5,1.12],[1.4,1.05],[2.3,.85]],roof:.80,rearGlass:null,win:[[.42,1.22]],wind:[1.02,1.60]},
   van:{top:[[-2.3,1.0],[-2.24,1.86],[-1.9,1.94],[.55,1.94],[1.0,1.82],[1.62,1.17],[2.1,1.02],[2.3,.78]],
     belt:[[-2.3,1.12],[.5,1.12],[1.4,1.05],[2.3,.85]],roof:.80,rearGlass:null,win:[[.42,1.22]],wind:[1.02,1.60]},
   hot:{top:[[-1.95,.80],[-1.9,1.05],[-1.72,1.46],[-1.3,1.52],[.25,1.5],[1.02,1.02],[1.86,.92],[1.94,.82],[1.98,.76]],
@@ -1184,7 +1322,7 @@ function curve(pts,z){
 }
 const PANE_WIND=0,PANE_REAR=1;
 const PART_BODY=0,PART_HOOD=1,PART_FB=2,PART_RB=3,PART_ML=4,PART_MR=5;
-const MASS={saloon:1420,hatch:1180,van:2100,hot:1010,compact:1450,ae86:970};
+const MASS={saloon:1420,hatch:1180,van:2100,rv:3200,hot:1010,compact:1450,ae86:970};
 
 function buildTemplate(name){
   const st=STYLES[name];
@@ -1248,7 +1386,7 @@ function buildTemplate(name){
         else if(j===2&&nearArch(zm,.1))mat=1;
         if((j===6||j===7)&&green){
           st.win.forEach((w,k)=>{if(inR(zm,w)){mat=2;pane=2+k*2+(side>0?1:0);}});
-          if(name==='van'&&mat===0&&zm>.32&&zm<1.32)mat=1;
+          if(isVan(name)&&mat===0&&zm>.32&&zm<1.32)mat=1;
         }
         if(j===5&&green&&st.win.some(w=>inR(zm,w)))mat=1;
         if(j>=8&&inR(zm,st.wind)){mat=2;pane=PANE_WIND;}
@@ -1327,7 +1465,7 @@ function buildTemplate(name){
     for(const px of[.47,.62]){disc(X(px),hy-.018,.042,fz+.024,1,5);disc(X(px),hy-.018,.024,fz+.03,1,3);}
     if(custom)tube([[X(.37),hy-.064,fz+.03],[X(.68),hy-.055,fz+.03],[X(.73),hy+.01,fz+.03]],.01,3,PART_BODY,4);
     lamp([[X(.64),.555],[X(.75),.56],[X(.74),.605],[X(.64),.605]],fz-.012,1,11,1);
-    const topR=curve(st.top,z0),ty=custom?[topR-.3,topR-.01]:name==='van'?[topR-.27,topR-.01]:[topR-.2,topR-.02];
+    const topR=curve(st.top,z0),ty=custom?[topR-.3,topR-.01]:isVan(name)?[topR-.27,topR-.01]:[topR-.2,topR-.02];
     lamp(custom?[[X(.60),ty[0]],[X(.79),ty[0]+.02],[X(.775),ty[1]],[X(.62),ty[1]-.02]]:[[X(.40),ty[0]+.02],[X(.80),ty[0]],[X(.79),ty[1]],[X(.42),ty[1]-.03]],rz,-1,4,1);
     disc(X(custom?.69:.6),ty[0]+.06,.038,rz-.026,-1,custom?5:4);
     tube([[X(custom?.62:.46),ty[1]-.06,rz-.028],[X(.76),ty[1]-.05,rz-.028]],.008,custom?4:9,PART_BODY,4);
@@ -1352,7 +1490,7 @@ function buildTemplate(name){
     for(const s of[-1,1])tube(span(g[0],g[1],8).map(z=>skin(z,16,s,0,.008)),.012,1,PART_BODY,4);
   }
   /* door shut lines, handles, bonnet lines */
-  const seatAt=name==='van'?.55:-.18,front=Math.min(st.wind[1]-.1,seatAt+.72),mid=seatAt-.36;
+  const seatAt=isVan(name)?.55:-.18,front=Math.min(st.wind[1]-.1,seatAt+.72),mid=seatAt-.36;
   const rear=name==='saloon'||name==='hatch'?seatAt-1.02:null;
   for(const s of[-1,1]){
     for(const z of[front,mid,rear])if(z!==null)tube([4,5,6,7,8,9,10].map(j=>skin(z,j,s,.003)),.006,1,PART_BODY,4);
@@ -1424,7 +1562,7 @@ function buildTemplate(name){
   }
   const cowl=st.wind[1];
   for(const s of[-1,1]){
-    const part=s<0?PART_ML:PART_MR,mz=st.wind[1]-.3,my=name==='van'?1.2:1.04,c=[s*1.0,my,mz];
+    const part=s<0?PART_ML:PART_MR,mz=st.wind[1]-.3,my=isVan(name)?1.2:1.04,c=[s*1.0,my,mz];
     const f=[[s*.95,my-.045,mz+.05],[s*1.09,my-.03,mz+.02],[s*1.075,my+.05,mz+.02],[s*.96,my+.055,mz+.05]];
     const b=[[s*.94,my-.055,mz-.045],[s*1.11,my-.04,mz-.045],[s*1.095,my+.065,mz-.045],[s*.95,my+.07,mz-.045]];
     for(let k=0;k<4;k++){const n=(k+1)%4;quad(f[k],f[n],b[n],b[k],0,part,-1,c);}
@@ -1441,11 +1579,12 @@ function buildTemplate(name){
   box(.38,.69,cowl+.62,.1,.05,.08,9,PART_BODY);box(0,.55,z1-.27,.58,.16,.04,1,PART_BODY);
   /* ---- cabin ---- */
   const cabStart=verts.length;
-  const van=name==='van',lift=van?.22:0,seatZ=van?.55:-.18;
+  const van=isVan(name),lift=van?.22:0,seatZ=van?.55:-.18;
   const D=(z,y)=>[cowl+z,y+lift];
   const K={saloon:{dash:13,low:27,trim:25,seat:27,side:27,door:13,inset:25,belt:1},
     hatch:{dash:13,low:13,trim:28,seat:28,side:13,door:13,inset:28,belt:1},
     hot:{dash:13,low:1,trim:18,seat:26,side:1,door:1,inset:26,belt:18},
+    rv:{dash:13,low:13,trim:13,seat:14,side:13,door:13,inset:14,belt:1},
     van:{dash:13,low:13,trim:13,seat:14,side:13,door:13,inset:14,belt:1},
     ae86:{dash:13,low:13,trim:8,seat:1,side:14,door:13,inset:18,belt:1},
     compact:{dash:13,low:16,trim:8,seat:16,side:16,door:13,inset:16,belt:1}}[name];
@@ -1475,7 +1614,7 @@ function buildTemplate(name){
     for(let k=-3;k<=3;k++)box(k*.042,.765+lift,cowl-.272,.015,.012,.008,name==='saloon'?5:8,PART_BODY);
     for(const k of[-.09,.09])box(k,.73+lift,cowl-.262,.028,.028,.012,name==='saloon'?5:8,PART_BODY);
   }else{
-    const y=(name==='van'?.845:.79)+lift;
+    const y=(isVan(name)?.845:.79)+lift;
     box(0,y,zf+.012,.14,.047,.016,1,PART_BODY);
     box(0,y+.014,zf-.006,.065,.006,.003,name==='hot'?10:15,PART_BODY);  /* slot or readout */
     for(const k of[-.105,.105]){box(k,y,zf-.014,.019,.019,.012,5,PART_BODY);}
@@ -1497,7 +1636,7 @@ function buildTemplate(name){
     const front=Math.min(cowl-.1,seatZ+.75),rear=van?seatZ-.55:seatZ-1.1;
     box(s*.815,.71+lift*.5,(front+rear)/2,.018,.2+lift*.5,(front-rear)/2,K.door,PART_BODY,4);
     box(s*.795,.73+lift*.5,(front+rear)/2,.006,.075,(front-rear)/2-.14,K.inset,PART_BODY,3);
-    box(s*.77,.77+lift,seatZ+.12,.045,.028,.34,name==='van'||name==='hatch'?13:K.side,PART_BODY,2);
+    box(s*.77,.77+lift,seatZ+.12,.045,.028,.34,isVan(name)||name==='hatch'?13:K.side,PART_BODY,2);
     box(s*.79,.86+lift,seatZ+.34,.012,.016,.065,5,PART_BODY);
     box(s*.79,.57,front-.22,.012,.085,.14,1,PART_BODY);
   }
@@ -1549,7 +1688,7 @@ function buildTemplate(name){
     const rz=seatZ-.52;
     tube([[-.7,.5,rz],[-.68,1.2,rz],[-.55,1.36,rz],[.55,1.36,rz],[.68,1.2,rz],[.7,.5,rz]],.028,18,PART_BODY,6);
     tube([[-.66,.55,rz],[.6,1.34,rz]],.022,18,PART_BODY,6);
-  }else if(name==='van'){
+  }else if(isVan(name)){
     /* middle jump seat, paperwork, brews, two-way radio, hi-vis and a toolbox */
     box(0,.8,seatZ-.02,.15,.05,.22,14,PART_BODY,2);box(0,1.08,seatZ-.3,.14,.22,.045,14,PART_BODY,2);
     box(-.35,1.175,cowl-.14,.14,.006,.1,27,PART_BODY);box(-.33,1.184,cowl-.13,.11,.003,.075,9,PART_BODY);box(-.35,1.19,cowl-.04,.04,.008,.014,5,PART_BODY);
@@ -2281,7 +2420,7 @@ function physics(c,dt){
   }
   const Fr=clamp(-ar*m*7.5,-mu,mu)*rearK*gripR*loose;
   const held=c===player&&c.park;
-  const power=c.wrecked?0:clamp(1-c.zone.front*.3,.18,1)*(c===player?{saloon:135000,hatch:112000,van:118000,hot:122000,compact:190000,ae86:128000}[c.T.name]:race&&c===race.npc?race.power:c.cop?190000:80000);
+  const power=c.wrecked?0:clamp(1-c.zone.front*.3,.18,1)*(c===player?{saloon:135000,hatch:112000,van:118000,rv:165000,hot:122000,compact:190000,ae86:128000}[c.T.name]:race&&c===race.npc?race.power:c.cop?190000:80000);
   let Fx=0;
   let pull_=1;
   if(c===player&&trans==='manual'&&vf>-.5){
@@ -2573,7 +2712,7 @@ function step(dt){
 }
 
 /* ---------- choosing what you drive ---------- */
-const NAMES={saloon:'Saloon',hatch:'Hatchback',van:'Van',hot:'80s hot hatch',compact:'Light blue van',ae86:'86 coupe'};
+const NAMES={saloon:'Saloon',hatch:'Hatchback',van:'Van',rv:'RV',hot:'80s hot hatch',compact:'Light blue van',ae86:'86 coupe'};
 const VALVE=['closed','half','open'];
 let valve=2,popT=0,lastThr=0;
 function nextValve(){
@@ -2757,7 +2896,7 @@ function camera(dt){
     eye=[c.x-g[0]*reach*Math.cos(el),Math.max(.35,1+reach*Math.sin(el)+c.y*.5),c.z-g[2]*reach*Math.cos(el)];
     at=[c.x+f[0]*ahead,1.0,c.z+f[2]*ahead];
   } else if(camMode===2){
-    const z=c.T.name==='van'?.66:-.04,y=c.T.name==='van'?1.5:1.21;
+    const z=isVan(c.T.name)?.66:-.04,y=isVan(c.T.name)?1.5:1.21;
     eye=c.toWorld([.40,y,z]);at=c.toWorld([.27,y-.65,z+6]);up=[c.model[4],c.model[5],c.model[6]];near=.08;fov+=.14;inside_=1;
   } else if(camMode===3){
     eye=c.toWorld([0,1.35,.95]);at=c.toWorld([0,1.12,8]);up=[c.model[4],c.model[5],c.model[6]];
@@ -2891,7 +3030,7 @@ function moveLever(c,dt){
   }else{L.side=step_(L.side,side);L.fore=step_(L.fore,fore);}
 }
 function leverModel(c){
-  const van=c.T.name==='van',p=c.local(.07,.67+(van?.22:0),c.T.st.wind[1]-.5);
+  const van=isVan(c.T.name),p=c.local(.07,.67+(van?.22:0),c.T.st.wind[1]-.5);
   const a=c.lever?c.lever.side*.17:0,t=c.lever?c.lever.fore*.3:0;
   const ca=Math.cos(a),sa=Math.sin(a),ct=Math.cos(t),st=Math.sin(t);
   const T=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,p[0],p[1],p[2],1]);
@@ -2900,7 +3039,7 @@ function leverModel(c){
   return mMul(c.model,mMul(T,mMul(X,Z)));
 }
 function helmModel(c){
-  const van=c.T.name==='van',p=c.local(.42,.9+(van?.22:0),c.T.st.wind[1]-.44);
+  const van=isVan(c.T.name),p=c.local(.42,.9+(van?.22:0),c.T.st.wind[1]-.44);
   const a=c.wheelA??c.steer*5,t=.36,ca=Math.cos(a),sa=Math.sin(a),ct=Math.cos(t),st=Math.sin(t);
   const T=new Float32Array([1,0,0,0,0,ct,st,0,0,-st,ct,0,p[0],p[1],p[2],1]);
   const Z=new Float32Array([ca,-sa,0,0,sa,ca,0,0,0,0,1,0,0,0,0,1]);
@@ -2922,6 +3061,7 @@ function rainUniforms(p,c){
 }
 function drawModels(p,depth){
   for(const c of visible){
+    if(c===player&&rv)continue;
     if(c===player&&c.bike){drawBike(p,c,depth);continue;}
     bindAttribs(p,c.buf,11,depth?[['aPos',3,0]]:CAR_LAYOUT);
     gl.uniformMatrix4fv(p.u.uModel,false,c.model);
@@ -3002,7 +3142,7 @@ function drawEffects(vp,view){
     }
   }
   if(camMode===2){
-    const c=player,lift=c.T.name==='van'?.22:0,z=c.T.st.wind[1]-.325,mph=Math.abs(c.vf||0)*2.237;
+    const c=player,lift=isVan(c.T.name)?.22:0,z=c.T.st.wind[1]-.325,mph=Math.abs(c.vf||0)*2.237;
     [[.34,clamp(mph/140,0,1)],[.50,clamp((c.rpm||850)/7000,0,1)]].forEach(([gx,v])=>{
       const t=3.93-v*4.71,y=.932+lift,dx=Math.cos(t),dy=Math.sin(t)*.8;
       const w=(u,s)=>c.toWorld(c.local(gx+dx*u-dy*s,y+dy*u+dx*s,z));
@@ -3361,7 +3501,7 @@ function sideSign(c){const m=c.model;return V.dot([m[0],m[1],m[2]],V.cross([m[8]
 function drawGate(p,c){
   const auto=trans==='auto',selector=xrS?auto:c.T.name==='compact'&&auto;
   if(!selector&&!xrS)return;
-  const van=c.T.name==='van',base=c.local(.07,.67+(van?.22:0),c.T.st.wind[1]-.5),sx=sideSign(c);
+  const van=isVan(c.T.name),base=c.local(.07,.67+(van?.22:0),c.T.st.wind[1]-.5),sx=sideSign(c);
   const put=(ch,lit,dz,dx=.085,size=1,y=base[1]+.2,z=base[2]+dz)=>{
     const g=glyph(ch,lit?20:21),x=base[0]+dx;
     const M=new Float32Array([sx*size,0,0,0, 0,.45*size,.89*size,0, 0,.89,-.45,0, x,y,z,1]);
@@ -3434,7 +3574,7 @@ function restLever(dt){
 
 /* ---- the session ---- */
 function vrRig(){
-  const c=player,van=c.T.name==='van',m=c.model;
+  const c=player,van=isVan(c.T.name),m=c.model;
   const u=V.norm([m[4],m[5],m[6]]),f=V.norm([m[8],m[9],m[10]]),r=V.norm(V.cross(f,u));
   if(foot){
     const f=[Math.sin(foot.yaw),0,-Math.cos(foot.yaw)],u=[0,1,0],r=V.norm(V.cross(f,u));
@@ -3589,7 +3729,7 @@ let xrHead=null;
 /* ---- hands on the wheel ---- */
 /* where a point sits on the wheel: across, up and out of its face */
 function onWheel(c,pos){
-  const van=c.T.name==='van',p=c.bike?[0,1.05,.46]:c.local(.42,.9+(van?.22:0),c.T.st.wind[1]-.44),t=c.bike?1.3:.36,ct=Math.cos(t),st=Math.sin(t);
+  const van=isVan(c.T.name),p=c.bike?[0,1.05,.46]:c.local(.42,.9+(van?.22:0),c.T.st.wind[1]-.44),t=c.bike?1.3:.36,ct=Math.cos(t),st=Math.sin(t);
   const F=mMul(c.model,new Float32Array([1,0,0,0, 0,ct,st,0, 0,-st,ct,0, p[0],p[1],p[2],1]));
   const d=[pos[0]-F[12],pos[1]-F[13],pos[2]-F[14]];
   return[0,4,8].map(i=>d[0]*F[i]+d[1]*F[i+1]+d[2]*F[i+2]);
@@ -3612,7 +3752,7 @@ function workWheel(src,hand,pos,squeeze){
 
 /* ---- handbrake lever beside the shifter ---- */
 function brakePose(c){
-  const van=c.T.name==='van',base=[.17,.63+(van?.22:0),c.T.st.wind[1]-.82],a=c.park?.7:1.3,ca=Math.cos(a),sa=Math.sin(a);
+  const van=isVan(c.T.name),base=[.17,.63+(van?.22:0),c.T.st.wind[1]-.82],a=c.park?.7:1.3,ca=Math.cos(a),sa=Math.sin(a);
   const M=mMul(c.model,new Float32Array([1,0,0,0, 0,ca,sa,0, 0,-sa,ca,0, base[0],base[1],base[2],1]));
   return{M,base:[M[12],M[13],M[14]],knob:[M[4]*.24+M[12],M[5]*.24+M[13],M[6]*.24+M[14]]};
 }
@@ -3637,7 +3777,7 @@ function workBrake(src,hand,pos,squeeze){
 }
 
 /* ---- the three-lines button and its menu, pointed at and clicked with a trigger ---- */
-const MENU_IDS=['bDrift','bPhoto','bFoot','bBike','bMirror','bHorn','bTime','bRain','bCar','bSwap','bPaint','bValve','bBox','bSlow','bSound','bFix','park','seat','exit','close'];
+const MENU_IDS=['bHome','bDrift','bPhoto','bFoot','bBike','bMirror','bHorn','bTime','bRain','bCar','bSwap','bPaint','bValve','bBox','bSlow','bSound','bFix','park','seat','exit','close'];
 const PANEL={x:0,y:-.04,z:-.6,w:.56,h:.46},ICON={x:-.26,y:-.14,z:-.55,w:.065,h:.065};
 const menu={open:false,hover:-1,dots:[],key:''};
 function menuLabel(id){
@@ -3875,7 +4015,7 @@ function drawRace(p){
   put(g.finish,at(0,0,DRAG_S+DRAG_LEN));
   if(r.phase==='done'&&r.lined){
     const gesture=(c,other,raise)=>{ /* out of the window facing the other car */
-      const s=sideOf(c,other),y=c.T.name==='van'?1.45:1.2;
+      const s=sideOf(c,other),y=isVan(c.T.name)?1.45:1.2;
       return mMul(c.model,new Float32Array([s*1.4,0,0,0, 0,1.4,0,0, 0,0,1.4,0, s*1.05,y+raise,-.05,1]));
     };
     if(!r.won){
@@ -3903,7 +4043,7 @@ function mirrorSetup(){
   return{quad,prog,fb:[0,1].map(()=>makeFBO(256,176,true,HDR_TYPE,gl.LINEAR))};
 }
 /* where the glass sits on each side of the car */
-const mirrorAt=(c,s)=>[s*1.025,(c.T.name==='van'?1.2:1.04)+.007,c.T.st.wind[1]-.35];
+const mirrorAt=(c,s)=>[s*1.025,(isVan(c.T.name)?1.2:1.04)+.007,c.T.st.wind[1]-.35];
 function mirrorPass(lightVP,pc){
   if(!mirrors)mirrors=mirrorSetup();
   const c=player,m=c.model,real=camPos;
@@ -4082,7 +4222,7 @@ function choices(){
     if(race.phase==='pick')return[['flip','Flip them off'],['shoot','Shoot them'],['ask','Make friends'],['leave','Drive off']];
     if(race.phase==='gender')return GENDERS.map(g=>['g:'+g,g]);
     if(race.phase==='outfit')return Object.entries(OUTFITS).map(([k,t])=>['o:'+k,t]);
-    if(race.phase==='van')return[['v:compact','Light blue van'],['v:van','Regular van']];
+    if(race.phase==='van')return[['v:compact','Light blue van'],['v:van','Regular van'],['v:rv','RV']];
     if(race.phase==='hair')return HAIRS.map(x=>['h:'+x,x]);
     if(race.phase==='hairc')return Object.keys(HAIRC).map(x=>['c:'+x,x]);
     if(race.phase==='face')return[...FACES.map(x=>['f:'+x,x]),faceTex?['f:Photo','Your photo']:null,xrS?null:['f:Upload','Upload a photo']].filter(Boolean);
@@ -4153,7 +4293,7 @@ function syncChoices(){
 
 /* ---- the glock and the mess ---- */
 let blood=[];
-const headOf=c=>{const s=sideOf(c,player);return c.toWorld([s*1.05,(c.T.name==='van'?1.45:1.2)+.12,-.05]);};
+const headOf=c=>{const s=sideOf(c,player);return c.toWorld([s*1.05,(isVan(c.T.name)?1.45:1.2)+.12,-.05]);};
 const bit=(p,v,size,chunk)=>blood.push({p:[...p],v,s:size,age:0,chunk});
 const rnd=k=>(Math.random()-.5)*k;
 function shoot(from,dir){
@@ -4225,14 +4365,14 @@ function drawExtras(p){
   if(race&&race.lined&&race.won){
     /* the loser, leaning out of their window */
     const n=race.npc,s=sideOf(n,player),dead=race.phase==='shot';
-    const M=mMul(n.model,mMul(move(s*1.02,(n.T.name==='van'?1.45:1.2)+(dead?-.14:.08),-.05),mMul(rotY(s*Math.PI/2),rotZ(dead?.9:0))));
+    const M=mMul(n.model,mMul(move(s*1.02,(isVan(n.T.name)?1.45:1.2)+(dead?-.14:.08),-.05),mMul(rotY(s*Math.PI/2),rotZ(dead?.9:0))));
     cube(p,M,0,0,0,.26,.3,.26,[.55,.32,.22]);cube(p,M,0,.17,-.01,.29,.08,.29,[.05,.025,.012]);
     for(const x of[-.06,.06])cube(p,M,x,.03,.132,.04,dead?.008:.028,.008,[.01,.01,.012]);
     cube(p,M,0,-.29,-.06,.42,.3,.2,[.03,.05,.14]);
     if(dead){cube(p,M,.05,.08,.134,.09,.09,.01,[.25,.004,.004]);cube(p,M,.07,-.04,.134,.035,.16,.008,[.25,.004,.004]);}
     if(dead){
       /* down the door, and pooling underneath */
-      const t=Math.min(1,race.t/4),red=[.24,.003,.003],y=(n.T.name==='van'?1.45:1.2);
+      const t=Math.min(1,race.t/4),red=[.24,.003,.003],y=(isVan(n.T.name)?1.45:1.2);
       for(let i=0;i<9;i++){const len=(.2+(i*37%9)/14)*(.3+t);
         cube(p,n.model,s*(n.halfW+.012),y-.12-len/2,-.45+i*.1,.012,len,.028+(i%3)*.018,red);}
       cube(p,n.model,s*(n.halfW+.015),y-.1,-.05,.012,.26,.75,red);
@@ -4241,18 +4381,18 @@ function drawExtras(p){
       for(let i=0;i<5;i++)cube(p,M,-.1+i*.045,.1-(i%2)*.09,.137,.06,.07,.012,[.2,.002,.004]);
     }
     if(!xrS&&(race.phase==='gun'||dead&&race.t<2.5)){ /* the glock, held out of your window */
-      const me=sideOf(player,n),A=mMul(player.model,mMul(move(me*.95,player.T.name==='van'?1.45:1.18,-.05),rotY(me>0?0:Math.PI)));
+      const me=sideOf(player,n),A=mMul(player.model,mMul(move(me*.95,isVan(player.T.name)?1.45:1.18,-.05),rotY(me>0?0:Math.PI)));
       cube(p,A,.1,0,0,.4,.09,.09,[.02,.02,.025]);cube(p,A,.34,.01,0,.1,.11,.1,[.55,.32,.22]);
       cube(p,A,.46,.085,0,.24,.055,.045,[.012,.012,.014]);cube(p,A,.37,.02,0,.055,.13,.04,[.012,.012,.014]);
       if(time-(race.flash||-9)<.12){cube(p,A,.66,.085,0,.18,.14,.14,[5,2.6,.5]);cube(p,A,.82,.085,0,.22,.05,.05,[5,3.5,1.2]);}
     }
     if(!xrS&&race.phase==='flip'){ /* your arm, out of your window */
-      const me=sideOf(player,n),A=mMul(player.model,mMul(move(me*.95,player.T.name==='van'?1.45:1.18,-.05),rotY(me>0?0:Math.PI)));
+      const me=sideOf(player,n),A=mMul(player.model,mMul(move(me*.95,isVan(player.T.name)?1.45:1.18,-.05),rotY(me>0?0:Math.PI)));
       cube(p,A,.1,0,0,.4,.09,.09,[.02,.02,.025]);cube(p,A,.36,.02,0,.11,.12,.15,[.55,.32,.22]);cube(p,A,.37,.15,0,.045,.17,.045,[.55,.32,.22]);
     }
   }
   if(mate){
-    const c=player,y=c.T.name==='van'?.22:0;
+    const c=player,y=isVan(c.T.name)?.22:0;
     if(mate.back){
       cube(p,c.model,0,.46+y,-1.25,1.5,.04,1.7,[.09,.05,.025]);          /* boards */
       cube(p,c.model,0,.66+y,-1.85,1.2,.34,.4,[.12,.03,.03]);            /* bench */
@@ -4267,7 +4407,7 @@ const walk={};
 addEventListener('keydown',e=>walk[e.key.toLowerCase()]=1);addEventListener('keyup',e=>walk[e.key.toLowerCase()]=0);
 function mateStep(dt,side,fore){
   if(!mate)return;
-  if(player.bike||player.T.name!=='van'&&player.T.name!=='compact'){mate=null;return;}
+  if(player.bike||!isVan(player.T.name)&&player.T.name!=='compact'){mate=null;return;}
   if(!mate.back)return;
   side+=(walk.d||0)-(walk.a||0);fore+=(walk.w||0)-(walk.s||0);
   /* you face the back of the van, so forward is towards its tail */
@@ -4275,11 +4415,11 @@ function mateStep(dt,side,fore){
   mate.px=clamp(mate.px-side*sideSign(player)*-1*dt*.9,-.45,.45);
   player.thr=0;player.park=true;
 }
-const backEye=()=>player.toWorld([mate.px,(player.T.name==='van'?1.62:1.4),mate.pz]);
+const backEye=()=>player.toWorld([mate.px,(isVan(player.T.name)?1.62:1.4),mate.pz]);
 
 /* ---------- blood in crashes ---------- */
 var splatAt=0;
-const seatHead=c=>c.toWorld([.4,c.T.name==='van'?1.55:1.27,.05]);
+const seatHead=c=>c.toWorld([.4,isVan(c.T.name)?1.55:1.27,.05]);
 function burstBlood(at,vx,vz,n){
   for(let i=0;i<n;i++)bit(at,[vx*(.3+Math.random()*.6)+rnd(3.5),Math.random()*3-.4,vz*(.3+Math.random()*.6)+rnd(3.5)],.018+Math.random()*.05,i%17===0&&n>300);
 }
@@ -4341,7 +4481,7 @@ function policeStep(dt,crashed){
 }
 function drawPolice(p){
   if(!police)return;
-  const c=police.c,roof=c.T.name==='van'?2.08:c.T.name==='compact'?1.92:1.5,on=(time*3.5%1)<.5;
+  const c=police.c,roof=isVan(c.T.name)?2.08:c.T.name==='compact'?1.92:1.5,on=(time*3.5%1)<.5;
   cube(p,c.model,0,roof,-.25,1,.07,.24,[.03,.03,.035]);
   cube(p,c.model,-.28,roof+.09,-.25,.4,.13,.2,on?[.05,.2,7]:[.02,.04,.2]);
   cube(p,c.model,.28,roof+.09,-.25,.4,.13,.2,on?[.02,.04,.2]:[.05,.2,7]);
@@ -4350,7 +4490,7 @@ function drawPolice(p){
 
 /* ---------- on foot ---------- */
 var foot=null;
-const doorOut=c=>c.local(c.halfW+.04,c.T.name==='van'?1.2:.98,-.2),doorIn=c=>[.74,c.T.name==='van'?1.2:.93,c.T.name==='van'?.85:.24];
+const doorOut=c=>c.local(c.halfW+.04,isVan(c.T.name)?1.2:.98,-.2),doorIn=c=>[.74,isVan(c.T.name)?1.2:.93,isVan(c.T.name)?.85:.24];
 function exitCar(){
   const c=player;if(foot||race)return;
   if(Math.abs(c.vf||0)>2){say('Stop before you get out');return;}
@@ -4433,7 +4573,7 @@ function drawFoot(p){
 /* ---------- wave a car down ---------- */
 var halt=null;
 const footS=()=>-foot.z,sideOfFoot=c=>{const fx=Math.sin(c.psi),fz=-Math.cos(c.psi);return((foot.x-c.x)*-fz+(foot.z-c.z)*fx)>=0?1:-1;};
-const haltHeadAt=()=>{const c=halt.c;return c.toWorld([halt.s*(c.halfW+.1),c.T.name==='van'?1.57:1.32,.1]);};
+const haltHeadAt=()=>{const c=halt.c;return c.toWorld([halt.s*(c.halfW+.1),isVan(c.T.name)?1.57:1.32,.1]);};
 function hail(){
   if(!foot||foot.dead||halt)return;
   const ahead=o=>(footS()-roadS(o))*o.dir,free=traffic.filter(o=>!o.cop&&!(race&&o===race.npc));
@@ -4469,7 +4609,7 @@ const handsUp=()=>halt?(halt.stopped?punch():null):hail();
 /* the driver leaning out, and what you have done to them */
 function drawHalt(p){
   if(!halt)return;
-  const c=halt.c,n=halt.hits,out=halt.stopped,y=c.T.name==='van'?1.57:1.32,s=halt.s;
+  const c=halt.c,n=halt.hits,out=halt.stopped,y=isVan(c.T.name)?1.57:1.32,s=halt.s;
   if(out){
     const ko=n>=6,jolt=Math.max(0,1-(time-halt.punchT)/.2),red=[.26,.003,.003];
     const M=mMul(c.model,mMul(move(s*(c.halfW+.1-jolt*.12),y-(ko?.14:0),.1),mMul(rotY(s*Math.PI/2),rotZ(ko?.8:jolt*.35))));
@@ -4598,6 +4738,354 @@ function driftStep(dt){
 $('driftBtn').onclick=startDrift;
 $('bDrift').onclick=e=>{DRIFT?setDrift(false):(setDrift(true),replacePlayer('ae86',PANDA),parkCar(player));$('bDrift').textContent='Drift hills: '+(DRIFT?'on':'off');e.currentTarget.blur();};
 $('go').addEventListener('click',e=>{if(e.isTrusted)setDrift(false);},true);
+/* ---------- places: gas stations, homes and shops you can walk into, the safehouse, and the RV ---------- */
+var rv=null;
+const life={fuel:100,food:80,drink:80,cash:100};
+try{Object.assign(life,JSON.parse(localStorage.getItem('sunbreak-life')||'{}'));}catch(e){}
+const SITE_NAMES={gas:'Gas station',house:'House',home:'Your safehouse',diner:'Diner',shop:'Corner shop',garage:'Garage'};
+/* a site's own frame: v runs away from the road, u along it */
+function frameOf(a){
+  const m=roadSlope(a.s),l=Math.hypot(1,m),X=[1/l,0,m/l],Z=[-m/l,0,1/l];
+  const O=[roadX(a.s)+a.side*9.5*X[0],0,-a.s+a.side*9.5*X[2]];
+  return{X,Z,O,M:new Float32Array([X[0],0,X[2],0,0,1,0,0,Z[0],0,Z[2],0,O[0],0,O[2],1])};
+}
+const toSite=(F,a,x,z)=>{const dx=x-F.O[0],dz=z-F.O[2];return[(dx*F.X[0]+dz*F.X[2])*a.side,dx*F.Z[0]+dz*F.Z[2]];};
+const fromSite=(F,a,v,u)=>[F.O[0]+F.X[0]*v*a.side+F.Z[0]*u,F.O[2]+F.X[2]*v*a.side+F.Z[2]*u];
+const nearSites=s=>{if(s<-9000)return[];const n=Math.round((s-60)/SITE_GAP),out=[n-1,n,n+1].filter(k=>k!==-1).map(siteAt);out.push(siteAt(-1));return out.filter(a=>Math.abs(a.s-s)<190);};
+
+/* things to block your way: [v0,v1,u0,u1] */
+const SHELL=[[4.85,5.15,-5,-.85],[4.85,5.15,.85,5],[10.85,11.15,-5,5],[5,11,-5.15,-4.85],[5,11,4.85,5.15]];
+const PROPS={ /* [v,u,width v,width u,height,colour,y] */
+  gas:[[9,-1,.7,4,1.05,[.5,.08,.05]],[10.4,3,.7,2.6,2,[.25,.27,.3]],[7,3.2,.6,2,1.3,[.35,.25,.1]]],
+  diner:[[9.4,0,.7,6,1.05,[.55,.06,.05]],[6.6,-3,1,1.2,.75,[.6,.6,.62]],[6.6,3,1,1.2,.75,[.6,.6,.62]]],
+  shop:[[9.6,0,.7,3,1.05,[.12,.3,.12]],[7.2,-3,2.4,.6,1.6,[.4,.3,.2]],[7.2,3,2.4,.6,1.6,[.4,.3,.2]],[10.2,-3.6,.5,2,1.8,[.15,.2,.45]]],
+  garage:[[10.2,-2,.8,3,1,[.3,.31,.33]],[10.2,3,.8,1.2,1.7,[.55,.08,.04]]],
+  house:[[9.8,-3.3,.9,2.2,.8,[.12,.2,.38]],[6,-4.4,1.2,.4,.5,[.2,.13,.07]],[10.3,3.6,.8,1.6,.95,[.6,.6,.62]]],
+  home:[[10.3,-3.3,1,2.4,.55,[.55,.55,.6]],[10.4,-3.3,.7,2.2,.75,[.4,.05,.05]],[10.35,3.8,.7,.9,1.9,[.75,.77,.8]],[7.8,-4.35,2.2,.8,.7,[.1,.22,.16]],[7.8,4.6,1.4,.12,.9,[.02,.02,.025],.9],[8.8,4.3,.8,.9,2.1,[.3,.18,.08]]]
+};
+const PUMPS=[-3,0,3]; /* along the forecourt, at v=2.6 */
+function colliders(a){
+  const list=SHELL.concat((PROPS[a.kind]||[]).filter(p=>!p[6]).map(p=>[p[0]-p[2]/2,p[0]+p[2]/2,p[1]-p[3]/2,p[1]+p[3]/2]));
+  if(a.kind==='gas')for(const u of PUMPS)list.push([2.3,2.9,u-.3,u+.3]);
+  return list;
+}
+
+/* ---- money and needs ---- */
+function pay(cost){if(life.cash<cost){say('Not enough cash. You have £'+Math.floor(life.cash));msgT=2.5;return false;}life.cash-=cost;return true;}
+const gain=(k,n)=>{life[k]=Math.min(100,life[k]+n);};
+function buy(what,cost,k,n){if(!pay(cost))return;gain(k,n);say((k==='food'?'You eat the ':'You drink the ')+what);audio.tick();msgT=2;}
+const fuelCost=()=>Math.ceil((100-life.fuel)*.4);
+function fillUp(){
+  const c=fuelCost();if(c<1){say('The tank is already full');return;}
+  if(life.cash<1){ /* never leave someone stranded */life.fuel=Math.max(life.fuel,20);say('The attendant spots you a splash of fuel');msgT=3;return;}
+  const paid=Math.min(c,Math.floor(life.cash));life.cash-=paid;gain('fuel',paid/.4);say('Filled up for £'+paid);msgT=2.5;
+}
+var tvOn=false,sitting=false,pocketAt=-999;
+
+/* ---- what you can do where you stand ---- */
+function actions(){
+  const out=[];
+  if(rv||race||player.bike)return out;
+  const s=foot?-foot.z:roadS(player),stopped=Math.abs(player.vf||0)<1;
+  for(const a of nearSites(s)){
+    const F=frameOf(a),car=toSite(F,a,player.x,player.z);
+    const carAt=car[0]>-3&&car[0]<5&&Math.abs(car[1])<9&&stopped;
+    if(a.kind==='gas'&&carAt&&!foot)out.push(['p:fill','Fill up (£'+fuelCost()+')']);
+    if(!foot){if(a.kind==='garage'&&carAt)out.push(['p:repair','Repair (£25)'],['p:spray','Respray (£10)']);continue;}
+    const me=toSite(F,a,foot.x,foot.z),near=(v,u,r)=>Math.hypot(me[0]-v,me[1]-u)<(r||1.7);
+    if(a.kind==='gas'){
+      if(carAt&&PUMPS.some(u=>near(2.6,u,2)))out.push(['p:fill','Fill up (£'+fuelCost()+')']);
+      if(near(8.2,-1,2.2))out.push(['p:burger','Burger £6'],['p:crisps','Crisps £2'],['p:water','Water £1'],['p:cola','Cola £2']);
+    }else if(a.kind==='diner'){
+      if(near(8.6,0,2.6))out.push(['p:fryup','Fry-up £8'],['p:coffee','Coffee £3']);
+      if(near(6.6,-3)||near(6.6,3))out.push(['p:sit',sitting?'Stand up':'Sit down']);
+    }else if(a.kind==='shop'){
+      if(near(8.8,0,2.2))out.push(['p:sandwich','Sandwich £4'],['p:energy','Energy drink £3']);
+      if((near(7.2,3,2)||near(7.2,-3,2))&&mate)out.push(['p:clothes','New clothes for your friend £12']);
+    }else if(a.kind==='garage'){
+      if(carAt&&near(9,0,4))out.push(['p:repair','Repair car (£25)'],['p:spray','Respray (£10)']);
+    }else if(a.kind==='house'){
+      if(near(9,-3.3,2))out.push(['p:sit',sitting?'Stand up':'Sit on the sofa']);
+      if(near(9.6,3.6,1.8))out.push(['p:tap','Drink from the tap']);
+    }else{
+      if(near(9.4,-3.3,2.2))out.push(['p:sleep','Sleep']);
+      if(near(9.6,3.8,1.8))out.push(['p:snack','Eat from the fridge'],['p:juice','Drink from the fridge']);
+      if(near(7.8,-3.4,1.8))out.push(['p:sit',sitting?'Stand up':'Sit on the sofa']);
+      if(near(7.8,3.8,2))out.push(['p:tv',tvOn?'Turn the TV off':'Watch TV']);
+      if(near(8.8,3.4,1.6))out.push(['p:stash','Take cash from the stash'],mate?['p:clothes','Change your friend (£0)']:['p:rv','Take out the RV']);
+      if(near(5.6,0,1.6))out.push(['p:rv','Take out the RV'],['p:car','Change car']);
+    }
+  }
+  if(player.T.name==='rv'&&!player.wrecked){
+    if(foot&&!foot.dead){const d=player.toWorld([-1.4,0,-1.6]);if(Math.hypot(d[0]-foot.x,d[2]-foot.z)<1.8)out.push(['p:side','Go in the side door']);}
+    else if(!foot&&stopped)out.push(['p:back','Walk into the back'],['p:sidexit','Get out by the side door']);
+  }
+  return out;
+}
+function enterRV(x,z,yaw){
+  setPark(true);foot=null;sitting=false;if(mate)mate.back=false;
+  rv={x,z,yaw,fx:.2,fz:-2.6,tx:.2,tz:-2.6,next:0,walk:0};
+  look.yaw=0;look.pitch=0;$('bFoot').textContent='Get out (L)';
+  say('W A S D or the arrows to move about. Drag to look');msgT=4;
+}
+function sideExit(){
+  const at=player.toWorld([-1.7,0,-1.6]);rv=null;setPark(true);
+  foot={x:at[0],z:at[2],yaw:player.psi-1.5708,dead:0,walk:0,fx:0,fz:0};centreView();$('bFoot').textContent='Get in (L)';
+}
+function goHome(){
+  if(race){say('Finish the race first');return;}
+  releaseCar();endPolice();rv=null;enterCar(true);sitting=false;
+  if(player.bike)toggleBike();
+  const a=siteAt(-1);
+  place(player,a.s,a.side*11,1,0);parkCar(player);camPsi=player.psi;roadCam=null;centreView();
+  traffic.forEach(t=>spawnTraffic(t,60,320));
+  updateChunks(a.s,99);
+  say('Home. Press L to get out, then walk in the front door');msgT=5;
+}
+const OUTFIT_KEYS=Object.keys(OUTFITS);
+function doPlace(k){
+  if(k==='fill')fillUp();
+  else if(k==='burger')buy('burger',6,'food',45);
+  else if(k==='crisps')buy('crisps',2,'food',15);
+  else if(k==='water')buy('water',1,'drink',40);
+  else if(k==='cola')buy('cola',2,'drink',55);
+  else if(k==='fryup')buy('fry-up',8,'food',80);
+  else if(k==='coffee')buy('coffee',3,'drink',40);
+  else if(k==='sandwich')buy('sandwich',4,'food',35);
+  else if(k==='energy')buy('energy drink',3,'drink',60);
+  else if(k==='snack'){gain('food',50);say('Leftover pizza. Lovely');}
+  else if(k==='juice'){gain('drink',60);say('Ice cold juice');}
+  else if(k==='tap'){gain('drink',30);say('You have a glass of water');}
+  else if(k==='sit'){sitting=!sitting;}
+  else if(k==='tv'){tvOn=!tvOn;say(tvOn?'You put the telly on':'TV off');}
+  else if(k==='sleep'){nextTime();gain('food',-10);gain('drink',-10);say('You sleep. It is now '+TIMES[env.time].toLowerCase());msgT=4;}
+  else if(k==='stash'){if(time-pocketAt<120){say('The stash is empty for now');return;}pocketAt=time;life.cash+=30;say('You take £30');}
+  else if(k==='clothes'){if(!mate)return;const a=siteAt(-1),home=Math.abs(-foot.z-a.s)<20;if(!home&&!pay(12))return;mate.o=OUTFIT_KEYS[(OUTFIT_KEYS.indexOf(mate.o)+1)%OUTFIT_KEYS.length];say('Your friend changes into: '+OUTFITS[mate.o]);msgT=3;}
+  else if(k==='repair'){if(pay(25)){repair();say('Good as new');}}
+  else if(k==='spray'){if(pay(10)){nextPaint();say('Fresh paint');}}
+  else if(k==='rv'){enterCar(true);replacePlayer('rv',[.75,.73,.66]);parkCar(player);say('The RV is yours. Stop and walk into the back, or use the side door');msgT=5;}
+  else if(k==='car'){nextModel();}
+  else if(k==='back')enterRV(0,-.3,3.1416);
+  else if(k==='side')enterRV(-.45,-1.6,1.5708);
+  else if(k==='sidexit')sideExit();
+  else if(k==='drive'){rv=null;centreView();}
+}
+const baseChoices=choices;
+choices=function(){
+  if(rv)return[['p:drive','Back to the driver seat'],['p:sidexit','Out the side door'],['p:bed',sitting?'Get up':'Lie down'],['p:snack','Eat'],['p:juice','Drink']].concat(mate?[['chat','Chat'],['p:hey','Call your friend over'],['bye','Drop them off']]:[]);
+  let base=baseChoices();
+  if(race)return base;
+  if(base&&player.T.name==='rv')base=base.filter(c=>c[0]!=='back');
+  const more=actions();
+  return more.length?more.concat(base||[]):base;
+};
+const baseChoose=choose;
+choose=function(id){
+  if(id==='p:bed'){sitting=!sitting;if(sitting){rv.x=-.2;rv.z=-2.7;say('You have a lie down');}}
+  else if(id==='p:hey'){rv.next=time+6;rv.tx=clamp(rv.x+.4,-.45,.45);rv.tz=clamp(rv.z-.5,-2.9,-.4);say('"Coming!"');}
+  else if(id.slice(0,2)==='p:')doPlace(id.slice(2));
+  else return baseChoose(id);
+  choiceKey=null;
+};
+$('bHome').onclick=e=>{goHome();e.currentTarget.blur();};
+ACTIONS.y=goHome;
+
+/* ---- each physics step ---- */
+let paidFor=null,warnAt=0;
+const baseFootStep=footStep;
+footStep=function(dt){
+  baseFootStep(dt);
+  const moving=Math.abs(player.vf||0)>1;
+  if(!foot&&!rv&&moving)life.fuel=Math.max(0,life.fuel-dt*(.04+(player.thr||0)*.22));
+  life.food=Math.max(0,life.food-dt*.08);life.drink=Math.max(0,life.drink-dt*.11);
+  if(life.fuel<=0&&!foot){player.thr*=.22;if(time>warnAt){warnAt=time+12;say('Out of fuel. Crawl to a gas station, or press Y for home');msgT=4;}}
+  else if((life.food<12||life.drink<12)&&time>warnAt){warnAt=time+30;say(life.food<12?'You are hungry':'You are thirsty');msgT=3;}
+  if(race&&race.won&&paidFor!==race){paidFor=race;life.cash+=50;}
+  if(rv){
+    if(player.T.name!=='rv'||Math.abs(player.vf||0)>3){rv=null;return;}
+    player.thr=0;player.brk=1;player.steer=0;player.hand=true;
+    const k=(...n)=>n.some(x=>keys[x])?1:0;
+    const f=(k('w','arrowup')||touch.tg?1:0)-(k('s','arrowdown')||touch.tb?1:0),r=(k('d')-k('a'))+(walk.d||0)-(walk.a||0);
+    rv.yaw+=((k('arrowright')||touch.tr?1:0)-(k('arrowleft')||touch.tl?1:0))*dt*2.2;
+    const h=rv.yaw+look.yaw;
+    if(f||r)sitting=false;
+    rv.x=clamp(rv.x+(Math.sin(h)*f+Math.cos(h)*r)*dt*1.2,-.45,.45);
+    rv.z=clamp(rv.z+(Math.cos(h)*f-Math.sin(h)*r)*dt*1.2,-2.9,-.2);
+    /* your friend potters between the bench, the kitchen and the bed */
+    if(mate){
+      if(time>rv.next){rv.next=time+4+Math.random()*4;const spot=[[-.4,-.9],[.2,-1.7],[.3,-2.6],[-.35,-2.4]][Math.random()*4|0];rv.tx=spot[0];rv.tz=spot[1];}
+      const dx=rv.tx-rv.fx,dz=rv.tz-rv.fz,l=Math.hypot(dx,dz);rv.walk=l>.05?1:0;
+      if(l>.05){const m=Math.min(l,dt*.6);rv.fx+=dx/l*m;rv.fz+=dz/l*m;}
+    }
+    return;
+  }
+  if(foot&&!foot.dead){
+    for(const a of nearSites(-foot.z)){
+      const F=frameOf(a);let [v,u]=toSite(F,a,foot.x,foot.z);
+      if(v<0||v>12||Math.abs(u)>7)continue;
+      let hit=false;
+      for(const b of colliders(a)){
+        const R=.22,v0=b[0]-R,v1=b[1]+R,u0=b[2]-R,u1=b[3]+R;
+        if(v<=v0||v>=v1||u<=u0||u>=u1)continue;
+        const m=Math.min(v-v0,v1-v,u-u0,u1-u);hit=true;
+        if(m===v-v0)v=v0;else if(m===v1-v)v=v1;else if(m===u-u0)u=u0;else u=u1;
+      }
+      if(hit){const p=fromSite(F,a,v,u);foot.x=p[0];foot.z=p[1];}
+    }
+  }else sitting=false;
+};
+const baseCamera=camera;
+camera=function(dt){
+  if(rv){
+    const lying=sitting,eye=player.toWorld([rv.x,lying?1.1:1.88,rv.z]),h=rv.yaw+look.yaw,el=clamp(-look.pitch,-1.2,1.2);
+    const at=player.toWorld([rv.x+Math.sin(h)*Math.cos(el),(lying?1.1:1.88)+Math.sin(el),rv.z+Math.cos(h)*Math.cos(el)]);
+    camPsi=player.psi;
+    return{eye,at,up:[player.model[4],player.model[5],player.model[6]],near:.05,fov:1.2,inside:1};
+  }
+  const c=baseCamera(dt);
+  if(foot&&sitting&&!foot.dead){c.eye=[c.eye[0],c.eye[1]-.5,c.eye[2]];c.at=[c.at[0],c.at[1]-.5,c.at[2]];}
+  return c;
+};
+
+/* ---- drawing ---- */
+const LETTERS={G:'111100101101111',A:'010101111101101',S:'111100111001111',E:'111100110100111',T:'111010010010010',H:'101101111101101',O:'111101101101111',P:'111101111100100',M:'101111111101101',C:'111100100100111',R:'110101110101101',D:'110101101101110',I:'111010010010111',N:'101111111111101',F:'111100110100100',X:'101101010101101'};
+const SIGNS={gas:'GAS',diner:'DINER',shop:'SHOP',garage:'FIX',home:'HOME'};
+function sign(p,M,side,text,v,y,col){
+  const px=.13,w=text.length*4*px;
+  cube(p,M,side*(v+.06),y,0,.08,px*6.5,w+px,[.015,.015,.02]);
+  for(let i=0;i<text.length;i++){const g=LETTERS[text[i]];
+    for(let k=0;k<15;k++)if(g[k]==='1')cube(p,M,side*v,y+(2-(k/3|0))*px,side*((i*4+(k%3))*px-w/2+px/2),.04,px,px,col);}
+}
+function drawSite(p,a,far){
+  const F=frameOf(a),M=F.M,S=a.side,B=(v,y,u,dv,dy,du,col)=>cube(p,M,S*v,y,u,dv,dy,du,col);
+  const wall={gas:[.62,.63,.66],diner:[.6,.5,.35],shop:[.3,.42,.3],garage:[.35,.33,.32],house:a.n&1?[.55,.28,.18]:[.62,.56,.42],home:[.2,.34,.5]}[a.kind];
+  const roof={gas:[.5,.04,.03],diner:[.5,.04,.03],shop:[.05,.14,.06],garage:[.08,.08,.09],house:[.14,.05,.035],home:[.05,.07,.12]}[a.kind];
+  B(8,.02,0,6.3,.08,10.3,[.16,.12,.08]);
+  B(2.6,.008,0,5,.016,a.kind==='gas'?14:4,a.kind==='gas'?[.09,.09,.1]:[.22,.2,.17]);
+  /* back and ends */
+  for(let u=-4;u<=4;u+=2)B(11,1.5,u,.22,3,2,wall);
+  for(const u of[-5,5])for(let v=6;v<=10;v+=2){B(v,.55,u,2,1.1,.22,wall);B(v,2.65,u,2,.7,.22,wall);B(v+.85,1.7,u,.3,1.2,.22,wall);}
+  /* front: a doorway, and windows either side */
+  for(const e of[-1,1]){
+    B(5,.45,e*2.9,.22,.9,4.2,wall);B(5,2.65,e*2.9,.22,.7,4.2,wall);
+    for(const u of[.95,2.9,4.9])B(5,1.6,e*u,.24,1.4,.22,wall);
+  }
+  B(5,2.65,0,.22,.7,1.6,wall);
+  if(a.kind==='house'||a.kind==='home'){for(let i=0;i<4;i++)B(8,3.1+i*.32,0,7-i*1.7,.32,11-i*.5,roof);B(9.5,4.2,3,.5,1.2,.5,[.3,.1,.06]);}
+  else B(8,3.1,0,6.8,.22,10.8,roof);
+  if(SIGNS[a.kind])sign(p,M,S,SIGNS[a.kind],4.82,2.68,lampsOn()?[2,1.7,.9]:[.9,.82,.5]);
+  if(a.kind==='gas'){
+    for(const u of[-5.5,5.5])B(2.6,1.8,u,.22,3.6,.22,[.6,.6,.62]);
+    B(2.6,3.75,0,3.6,.3,12,[.7,.7,.72]);B(.78,3.75,0,.06,.32,12.1,[.55,.05,.03]);
+    for(const u of PUMPS){B(2.6,.75,u,.5,1.5,.55,[.55,.06,.04]);B(2.33,1.15,u,.04,.35,.4,[.1,.5,.6]);B(2.6,.07,u,1,.14,1,[.3,.3,.3]);}
+    B(.4,2,7.5,.2,4,.2,[.3,.3,.32]);sign(p,M,S,'GAS',.25,4.3,[2,1.4,.3]);
+  }
+  if(far)return;
+  for(const q of PROPS[a.kind]||[])B(q[0],(q[6]||0)+q[4]/2,q[1],q[2],q[4],q[3],q[5]);
+  if(a.kind==='gas'||a.kind==='shop'||a.kind==='diner')for(let i=0;i<7;i++){B(10.75,1.5+(i%2)*.55,-3+i,.14,.28,.3,[[.5,.08,.04],[.08,.25,.5],[.55,.4,.05],[.1,.35,.1]][i%4]);}
+  if(a.kind==='home'&&tvOn){const h=time*3|0;B(7.8,1.35,4.52,1.25,.7,.02,[[.3,.6,1.4],[1.2,.5,.4],[.4,1.1,.6]][h%3]);}
+  if(a.kind==='home'&&mate&&player.T.name!=='rv'&&foot){person(p,mMul(M,mMul(move(S*7.8,-.05,-3.9),rotY(0))),mate,true);}
+  if(a.kind==='gas'||a.kind==='diner'||a.kind==='shop'||a.kind==='garage'){ /* someone behind the counter */
+    const u=a.kind==='gas'?-1:a.kind==='garage'?1.5:0;
+    person(p,mMul(M,mMul(move(S*9.95,0,u),rotY(-S*1.5708))),{g:a.n&1?'Female':'Male',o:a.kind==='garage'?'track':'smart'},false);
+  }
+}
+function drawRVInside(p){
+  const M=player.model,B=(x,y,z,w,h,d,col)=>cube(p,M,x,y,z,w,h,d,col);
+  const wall=[.62,.56,.45],trim=[.22,.13,.07];
+  for(let z=-3;z<0;z+=.8){B(0,.5,z,1.76,.06,.8,[.16,.09,.045]);B(0,2.45,z,1.76,.06,.8,[.7,.68,.62]);}
+  for(const s of[-1,1]){
+    for(let z=-3;z<0;z+=.8){
+      if(s<0&&Math.abs(z+1.4)<.1){B(s*.88,1.45,z,.05,1.9,.76,trim);B(s*.85,1.45,z-.25,.03,.04,.12,[.6,.62,.65]);B(s*.853,1.85,z,.01,.45,.4,[.25,.4,.55]);continue;}
+      B(s*.89,.9,z,.05,.8,.8,wall);B(s*.89,2.22,z,.05,.45,.8,wall);B(s*.89,1.65,z+.36,.06,.7,.1,trim);
+    }
+  }
+  B(0,1.45,-3.38,1.8,1.95,.05,wall);
+  B(0,.72,-2.85,1.7,.26,.85,[.5,.52,.6]);B(0,.9,-2.85,1.7,.12,.85,[.35,.05,.06]);B(.45,1.02,-3.12,.5,.14,.28,[.75,.75,.78]);
+  B(.7,.95,-1.7,.36,.86,.9,trim);B(.7,1.4,-1.7,.4,.05,.95,[.5,.52,.55]);B(.68,1.45,-1.9,.24,.06,.24,[.02,.02,.02]);
+  B(.7,1.35,-.85,.38,1.66,.55,[.75,.77,.8]);B(.5,1.5,-.66,.03,.5,.04,[.3,.3,.33]);
+  B(-.66,.82,-.55,.4,.14,.7,[.1,.22,.3]);B(-.82,1.2,-.55,.1,.66,.7,[.1,.22,.3]);
+  B(0,2.4,-1.6,.5,.03,.3,lampsOn()?[2,1.8,1.3]:[.9,.85,.7]);
+  /* the cab up front, seen from the back */
+  B(0,.5,.75,1.76,.06,1.9,[.1,.07,.05]);
+  B(0,2.45,.3,1.76,.06,1,[.7,.68,.62]);B(0,2.18,.82,1.76,.56,.06,wall);
+  B(0,.82,1.62,1.74,.66,.3,[.06,.06,.065]);B(0,1.18,1.55,1.74,.06,.42,[.035,.035,.04]);
+  for(const s of[-1,1]){
+    B(s*.89,.85,.75,.05,.72,1.9,wall);B(s*.86,1.6,1.55,.06,.82,.08,trim);B(s*.89,1.62,-.1,.05,.8,.2,wall);
+    B(s*.89,2.08,.6,.05,.28,1.5,wall);
+    B(s*.42,.78,.1,.5,.16,.5,[.12,.13,.16]);B(s*.42,1.22,-.14,.5,.78,.12,[.12,.13,.16]);B(s*.42,1.72,-.14,.24,.18,.09,[.08,.09,.11]);
+  }
+  for(let i=0;i<10;i++){const t=i/10*6.283;B(.42+Math.cos(t)*.19,1.22+Math.sin(t)*.17,1.28,.08,.07,.04,[.015,.015,.017]);}
+  B(.42,1.22,1.3,.34,.05,.03,[.015,.015,.017]);
+  if(mate){
+    const sit=!rv.walk&&rv.fx<-.25,dx=rv.walk?rv.tx-rv.fx:rv.x-rv.fx,dz=rv.walk?rv.tz-rv.fz:rv.z-rv.fz;
+    person(p,mMul(M,mMul(move(rv.fx,sit?.45:.53,rv.fz),rotY(Math.atan2(dx,dz)))),mate,sit);
+  }
+}
+/* what makes it a motorhome: the bed box over the cab, stripes, windows and the side door */
+function drawRVOutside(p){
+  const c=player,M=c.model,d=c.disp(0,2.2,-1),B=(x,y,z,w,h,dp,col)=>cube(p,M,x+d[0],y+d[1],z+d[2],w,h,dp,col);
+  const white=[.72,.71,.66],glass=[.02,.04,.07],stripe=[.02,.16,.32],red=[.45,.04,.03];
+  B(0,2.27,.95,1.94,.62,1.15,white);B(0,2.28,1.535,1.3,.26,.02,glass);
+  B(0,2.6,-1.1,.6,.1,.7,[.5,.52,.55]);B(0,2.57,-2.5,.5,.06,.5,[.3,.32,.35]);
+  for(const s of[-1,1]){
+    B(s*.925,1.22,-1.45,.02,.13,3.6,stripe);B(s*.93,1.05,-1.45,.02,.05,3.6,red);
+    B(s*.978,2.27,.95,.02,.22,.6,glass);
+    for(const z of s<0?[-2.6,-.45]:[-2.3,-.7]){B(s*.93,1.77,z,.02,.5,.74,[.3,.31,.33]);B(s*.942,1.77,z,.02,.4,.64,glass);}
+  }
+  B(-.935,1.33,-1.6,.02,1.55,.68,[.3,.31,.33]);B(-.946,1.33,-1.6,.02,1.47,.6,white);B(-.96,1.77,-1.6,.02,.34,.36,glass);B(-.965,1.28,-1.38,.025,.05,.12,[.05,.05,.06]);
+  B(-.99,.42,-1.6,.18,.06,.7,[.2,.21,.23]);
+}
+const baseExtras=drawExtras;
+drawExtras=function(p){
+  const m=mate;if(rv)mate=null;baseExtras(p);mate=m;
+  gl.uniform1f(p.u.uIn,-1);
+  const s=foot?-foot.z:roadS(player),range=typeof phone!=='undefined'&&phone?110:170;
+  for(const a of nearSites(s))if(Math.abs(a.s-s)<range)drawSite(p,a,Math.abs(a.s-s)>60);
+  if(!rv&&player.T.name==='rv'&&!(camMode>=2&&!foot))drawRVOutside(p);
+  if(rv){if(!p.u.uVP)drawRVInside(p);} /* WebGL draws it in the pass below */
+  else if(camMode===2&&!foot&&!player.bike){ /* the car's screen on the dashboard */
+    const c=player,y=isVan(c.T.name)?1.2:.98,z=c.T.st.wind[1]-.36,B=(x,yy,zz,w,h,d,col)=>cube(p,c.model,x,yy,zz,w,h,d,col);
+    B(.02,y,z,.24,.15,.02,[.01,.01,.012]);B(.02,y,z-.012,.215,.126,.004,[.02,.12,.3]);
+    for(let i=0;i<3;i++)B(.02,y+.035-i*.014,z-.016,.03+i*.034,.012,.003,[.9,1.2,1.5]);
+    B(.02,y-.022,z-.016,.075,.045,.003,[.9,1.2,1.5]);
+    ['fuel','food','drink'].forEach((k,i)=>B(-.075,y-.055+life[k]*.0005,z-.016-i*0,.008,.001*life[k]+.002,.003,[[1.4,.8,.1],[.3,1.2,.3],[.2,.8,1.6]][i]));
+  }
+};
+
+/* the RV's living space gets its own even lighting: the sun's shadow would leave it black */
+let flatProg=null;
+const baseFaces=drawFaces;
+drawFaces=function(vp){
+  if(rv){
+    if(!flatProg)flatProg=program('attribute vec3 aPos,aNrm;uniform mat4 uVP,uModel;varying float vL;void main(){vL=abs(aNrm.y)*0.3+abs(aNrm.x)*0.12+0.7;gl_Position=uVP*uModel*vec4(aPos,1.0);}',
+      'precision mediump float;uniform vec3 uCol;uniform float uScale;varying float vL;void main(){gl_FragColor=vec4(uCol*vL*uScale,0.0);}');
+    gl.useProgram(flatProg.p);
+    gl.uniformMatrix4fv(flatProg.u.uVP,false,vp);gl.uniform1f(flatProg.u.uScale,SCALE);
+    const lit=env.time==='night'?.55:env.rain?.7:.85,solidCube=cube;
+    cube=function(p,M,x,y,z,w,h,d,col){
+      if(!col)return;
+      if(!cubeM)cubeM=boxMesh([[0,0,0,.5,.5,.5,0]]);
+      gl.uniformMatrix4fv(flatProg.u.uModel,false,mMul(M,new Float32Array([w,0,0,0,0,h,0,0,0,0,d,0,x,y,z,1])));
+      gl.uniform3f(flatProg.u.uCol,col[0]*lit,col[1]*lit,col[2]*lit);
+      bindAttribs(flatProg,cubeM.buf,11,[['aPos',3,0],['aNrm',3,3]]);gl.drawArrays(gl.TRIANGLES,0,cubeM.count);
+    };
+    try{drawRVInside({u:{}});}finally{cube=solidCube;}
+  }
+  baseFaces(vp);
+};
+
+/* ---- the car screen on your display ---- */
+const screenEl=document.createElement('div');
+screenEl.style.cssText='position:absolute;left:8px;top:40%;z-index:5;width:128px;padding:8px;border-radius:10px;background:rgba(8,20,34,.78);border:1px solid rgba(130,190,255,.35);color:#dbeaff;font:12px/1.5 sans-serif';
+screenEl.innerHTML='<button id="homeBtn" style="width:100%;padding:8px;border-radius:7px;border:0;background:#2c6cd6;color:#fff;font:700 13px sans-serif;cursor:pointer">&#8962; House</button><div id="lifeBox"></div>';
+$('wrap').appendChild(screenEl);
+$('homeBtn').onclick=e=>{goHome();e.currentTarget.blur();};
+setInterval(()=>{
+  screenEl.style.display=started&&!xrS?'':'none';
+  $('lifeBox').innerHTML=[['Fuel','fuel','#ffb02e'],['Food','food','#62d26f'],['Drink','drink','#4db5ff']].map(([n,k,c])=>'<div>'+n+'<div style="height:5px;background:rgba(255,255,255,.14)"><div style="height:5px;width:'+Math.round(life[k])+'%;background:'+c+'"></div></div></div>').join('')+'<div style="margin-top:4px;font-weight:700">£'+Math.floor(life.cash)+'</div>';
+  try{localStorage.setItem('sunbreak-life',JSON.stringify(life));}catch(e){}
+},500);
 </script>
 
 </body></html>
