@@ -74,6 +74,7 @@ dd{margin:0}
     <button id="bValve" hidden>Valve: open (X)</button>
     <button id="bVR">VR headset</button>
     <button id="bPark">Parking brake (P)</button>
+    <button id="bDrift">Drift hills: off</button>
     <button id="bPhoto">Photoreal beta: off (U)</button>
     <button id="bPhone">Phone mode: off</button>
     <button id="bFoot">Get out (L)</button>
@@ -117,6 +118,7 @@ dd{margin:0}
     </dl>
     <div class="pick" role="group" aria-label="Time of day"><button data-time="golden">Golden hour</button><button data-time="noon">Noon</button><button data-time="night">Night</button></div>
     <div class="pick" role="group" aria-label="Weather"><button data-rain="0">Clear</button><button data-rain="1">Rain</button></div>
+    <button id="driftBtn">Drift hills (86 coupe)</button>
     <button id="photoBtn">Photoreal beta: off</button>
     <button id="phoneBtn">Phone mode: off</button>
     <button id="faceBtn">Friend's face: add a PNG or JPEG</button>
@@ -156,7 +158,15 @@ gl.getExtension('OES_texture_half_float_linear');
 gl.getExtension('EXT_color_buffer_half_float');
 
 function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s)+'\n'+src);return s;}
+const hillProgs=[];
+/* drift hills are drawn by lifting every vertex; physics stays on the flat and feels the slope */
+function hilly(vs){
+  if(!/gl_Position=uVP\*/.test(vs)||typeof depthWorldVS!=='undefined'&&(vs===depthWorldVS||vs===depthModelVS))return null;
+  return'uniform float uHill,uHill0;\nvec4 hillY(vec4 p){float s=-p.z;p.y+=(uHill*(8.0*sin(s/46.0)+3.0*sin(s/22.0+1.0))-uHill0)*p.w;return p;}\n'+vs.replace(/gl_Position=uVP\*([^;]+);/,'gl_Position=uVP*hillY($1);');
+}
+const hillAt=z=>8*Math.sin(-z/46)+3*Math.sin(-z/22+1);
 function program(vs,fs){
+  const lifted=hilly(vs);if(lifted)vs=lifted;
   const p=gl.createProgram();
   gl.attachShader(p,shader(gl.VERTEX_SHADER,'precision highp float;\n'+vs));
   gl.attachShader(p,shader(gl.FRAGMENT_SHADER,'precision highp float;\n'+fs));
@@ -167,6 +177,7 @@ function program(vs,fs){
   for(let i=0;i<n;i++){const nm=gl.getActiveUniform(p,i).name.replace('[0]','');o.u[nm]=gl.getUniformLocation(p,nm);}
   n=gl.getProgramParameter(p,gl.ACTIVE_ATTRIBUTES);
   for(let i=0;i<n;i++){const nm=gl.getActiveAttrib(p,i).name;o.a[nm]=gl.getAttribLocation(p,nm);}
+  if(lifted)hillProgs.push(o);
   return o;
 }
 let enabled=0;
@@ -332,7 +343,8 @@ vec3 fogged(vec3 c,vec3 wp){
 }
 vec4 outCol(vec3 c,float a){return vec4(c*uScale,a);}
 uniform vec4 uHead[4];
-float roadXg(float s){return 18.0*sin(s/140.0)+9.0*sin(s/61.0+1.3)-9.0*0.963558;}
+uniform float uTwist;
+float roadXg(float s){return uTwist*sin(s/38.0)+18.0*sin(s/140.0)+9.0*sin(s/61.0+1.3)-9.0*0.963558;}
 /* headlight beams and, at night, the street lamps */
 vec3 localLight(vec3 wp,vec3 N){
   vec3 sum=vec3(0.0);
@@ -986,8 +998,9 @@ void main(){
 }`;
 /* ---------- road and scenery ---------- */
 const CHUNK=40,HALF_ROAD=7,RAIL_D=8.7;
-const roadX=s=>s<-10000?0: /* far off: the dead-straight drag strip */18*Math.sin(s/140)+9*Math.sin(s/61+1.3)-9*Math.sin(1.3);
-const roadSlope=s=>s<-10000?0:18/140*Math.cos(s/140)+9/61*Math.cos(s/61+1.3);
+var DRIFT=false; /* drift hills: tighter sweepers, and the whole land rolls */
+const roadX=s=>s<-10000?0:(DRIFT?14*Math.sin(s/38):0)+ /* far off: the dead-straight drag strip */18*Math.sin(s/140)+9*Math.sin(s/61+1.3)-9*Math.sin(1.3);
+const roadSlope=s=>s<-10000?0:(DRIFT?14/38*Math.cos(s/38):0)+18/140*Math.cos(s/140)+9/61*Math.cos(s/61+1.3);
 const roadHeading=s=>Math.atan(roadSlope(s));
 const railSide=i=>{const r=rng(i*977+13)();return r<0.2?-1:r<0.4?1:0;};
 
@@ -1159,6 +1172,8 @@ const STYLES={
     belt:[[-2.3,1.12],[.5,1.12],[1.4,1.05],[2.3,.85]],roof:.80,rearGlass:null,win:[[.42,1.22]],wind:[1.02,1.60]},
   hot:{top:[[-1.95,.80],[-1.9,1.05],[-1.72,1.46],[-1.3,1.52],[.25,1.5],[1.02,1.02],[1.86,.92],[1.94,.82],[1.98,.76]],
     belt:[[-2.25,.98],[1,.95],[2.25,.86]],roof:.69,rearGlass:[-1.86,-1.72],win:[[-1.35,-.55],[-.43,.70]],wind:[.32,1.0]},
+  ae86:{top:[[-2.05,.86],[-2.0,1.04],[-1.6,1.09],[-.8,1.37],[-.25,1.42],[.28,1.39],[.98,.97],[1.9,.82],[2.05,.69],[2.1,.65]],
+    belt:[[-2.25,.95],[-1,.96],[1,.9],[2.25,.74]],roof:.61,rearGlass:[-1.5,-.86],win:[[-1.02,-.22],[-.12,.66]],wind:[.3,.98]},
   compact:{top:[[-2.25,1.02],[-2.24,1.14],[-2.17,1.69],[-2.13,1.77],[-2.0,1.85],[.1,1.87],[.45,1.74],[1.2,1.10],[1.95,.95],[2.14,.83],[2.2,.77]],
     belt:[[-2.3,1.05],[.5,1.04],[1.2,.98],[2.25,.84]],roof:.76,rearGlass:[-2.24,-2.17],win:[[-.2,.78]],wind:[.5,1.15]}
 };
@@ -1169,7 +1184,7 @@ function curve(pts,z){
 }
 const PANE_WIND=0,PANE_REAR=1;
 const PART_BODY=0,PART_HOOD=1,PART_FB=2,PART_RB=3,PART_ML=4,PART_MR=5;
-const MASS={saloon:1420,hatch:1180,van:2100,hot:1010,compact:1450};
+const MASS={saloon:1420,hatch:1180,van:2100,hot:1010,compact:1450,ae86:970};
 
 function buildTemplate(name){
   const st=STYLES[name];
@@ -1229,7 +1244,7 @@ function buildTemplate(name){
       const j=jj>>1;
       for(const side of[-1,1]){
         let mat=0,pane=-1,part=PART_BODY;
-        if(j<2)mat=1;
+        if(j<2||name==='ae86'&&j<4)mat=1; /* two-tone: black below, the paint above */
         else if(j===2&&nearArch(zm,.1))mat=1;
         if((j===6||j===7)&&green){
           st.win.forEach((w,k)=>{if(inR(zm,w)){mat=2;pane=2+k*2+(side>0?1:0);}});
@@ -1416,6 +1431,10 @@ function buildTemplate(name){
     quad(f[0],f[1],f[2],f[3],0,part,-1,c);quad(b[0],b[1],b[2],b[3],5,part,-1,c);
     box(s*.9,my-.05,mz,.085,.018,.028,1,part);
   }
+  if(name==='ae86'){ /* pop-up headlamps, up, and a boot lip */
+    for(const s of[-.5,.5]){const y=curve(st.top,1.76);box(s,y+.035,1.76,.15,.052,.09,0,PART_HOOD);box(s,y+.038,1.855,.12,.036,.008,3,PART_HOOD);}
+    box(0,curve(st.top,-1.98)+.03,-1.98,.62,.028,.07,1,PART_BODY);
+  }
   /* engine bay, then cabin */
   box(0,.56,cowl+.42,.55,.1,.32,12,PART_BODY,3);
   box(-.15,.69,cowl+.42,.24,.04,.2,5,PART_BODY,2);box(.42,.67,cowl+.3,.12,.06,.12,1,PART_BODY);
@@ -1428,6 +1447,7 @@ function buildTemplate(name){
     hatch:{dash:13,low:13,trim:28,seat:28,side:13,door:13,inset:28,belt:1},
     hot:{dash:13,low:1,trim:18,seat:26,side:1,door:1,inset:26,belt:18},
     van:{dash:13,low:13,trim:13,seat:14,side:13,door:13,inset:14,belt:1},
+    ae86:{dash:13,low:13,trim:8,seat:1,side:14,door:13,inset:18,belt:1},
     compact:{dash:13,low:16,trim:8,seat:16,side:16,door:13,inset:16,belt:1}}[name];
   /* dashboard: soft top, trim strip, lower fascia */
   prism([D(.06,.93),D(-.24,.945),D(-.3,.91),D(-.28,.86),D(.06,.84)],-.79,.79,K.dash);
@@ -1538,6 +1558,11 @@ function buildTemplate(name){
     box(-.42,1.32,seatZ-.36,.2,.16,.03,10,PART_BODY,2);box(-.42,1.29,seatZ-.325,.202,.018,.004,5,PART_BODY);
     box(-.45,.92,seatZ+.05,.14,.07,.09,18,PART_BODY);tube([[-.53,.99,seatZ+.05],[-.45,1.04,seatZ+.05],[-.37,.99,seatZ+.05]],.01,8,PART_BODY,4);
     for(let k=-4;k<=4;k++)box(k*.07,1.55,seatZ-.57,.006,.16,.004,8,PART_BODY); /* mesh window */
+  }else if(name==='ae86'){
+    /* tall gear knob era: boost and temp gauges, red stitching, a strut brace bar */
+    for(const x of[-.07,.07]){box(x,.985,cowl-.2,.052,.048,.035,1,PART_BODY);hoop(x,.987,cowl-.243,.036,5,.005);tube([[x,.987,cowl-.243],[x+.02,1.008,cowl-.243]],.004,18,PART_BODY,3);}
+    for(const s of[-.42,.42])box(s,.99,seatZ-.335,.12,.008,.008,18,PART_BODY);
+    tube([[-.68,.95,seatZ-.6],[.68,.95,seatZ-.6]],.02,8,PART_BODY,6);
   }else{
     /* custom: boost gauge, under-dash glow, door speakers and a sub behind the seats */
     box(.7,1.06,cowl-.24,.05,.05,.04,1,PART_BODY);hoop(.7,1.06,cowl-.288,.037,5,.006);tube([[.7,1.06,cowl-.29],[.678,1.082,cowl-.29]],.004,18,PART_BODY,3);
@@ -2250,9 +2275,13 @@ function physics(c,dt){
   const af=Math.atan((vr+c.w*a)/den)-delta*sgn,ar=Math.atan((vr-c.w*b)/den);
   const Ff=clamp(-af*m*6.5,-mu,mu)*gripF;
   const rearK=c.hand||c===player&&c.park?.34:1;
-  const Fr=clamp(-ar*m*7.5,-mu,mu)*rearK*gripR;
+  let loose=1;
+  if(c===player){
+    if((DRIFT||c.T.name==='ae86')&&c.thr>.6&&Math.abs(vf)>7&&Math.abs(c.steer)>.12)loose=DRIFT?(c.T.name==='ae86'?.56:.66):.72;
+  }
+  const Fr=clamp(-ar*m*7.5,-mu,mu)*rearK*gripR*loose;
   const held=c===player&&c.park;
-  const power=c.wrecked?0:clamp(1-c.zone.front*.3,.18,1)*(c===player?{saloon:135000,hatch:112000,van:118000,hot:122000,compact:190000}[c.T.name]:race&&c===race.npc?race.power:c.cop?190000:80000);
+  const power=c.wrecked?0:clamp(1-c.zone.front*.3,.18,1)*(c===player?{saloon:135000,hatch:112000,van:118000,hot:122000,compact:190000,ae86:128000}[c.T.name]:race&&c===race.npc?race.power:c.cop?190000:80000);
   let Fx=0;
   let pull_=1;
   if(c===player&&trans==='manual'&&vf>-.5){
@@ -2282,6 +2311,7 @@ function physics(c,dt){
     if(c===player&&vf<.6&&!c.thr&&!xrS&&(trans==='manual'&&c.gear!==0||sel==='D'||sel==='S'))Fx-=vf>-9?c.brk*m*3:0;
     else Fx-=sgn*c.brk*m*9.5*Math.min(1,Math.abs(vf));
   }
+  if(DRIFT&&!race&&c===player&&!held){const s=-c.z,dh=8/46*Math.cos(s/46)+3/22*Math.cos(s/22+1);if(Math.abs(vf)>.4||c.thr)Fx-=m*9.81*dh*Math.cos(c.psi)*.65;}
   if(c.hand||held)Fx-=sgn*m*5.5*Math.min(1,Math.abs(vf))*(env.rain?.8:1);
   Fx-=.42*vf*Math.abs(vf)+14*vf+(off?m*.9:0)*sgn*Math.min(1,Math.abs(vf))+(4-alive)*m*1.8*sgn*Math.min(1,Math.abs(vf));
   const low=clamp(Math.abs(vf)/4,0,1);
@@ -2499,7 +2529,7 @@ function splashes(dt){
 /* ---- simulation step ---- */
 let recycleT=0;
 function step(dt){
-  raceStep(dt);goreStep(dt);footStep(dt);policeStep(dt,crashBlood());
+  raceStep(dt);driftStep(dt);goreStep(dt);footStep(dt);policeStep(dt,crashBlood());
   for(const c of cars){
     if(c.cop)policeDrive(c,dt);
     else if(c.halt&&halt)haltDrive(c,dt);
@@ -2543,7 +2573,7 @@ function step(dt){
 }
 
 /* ---------- choosing what you drive ---------- */
-const NAMES={saloon:'Saloon',hatch:'Hatchback',van:'Van',hot:'80s hot hatch',compact:'Light blue van'};
+const NAMES={saloon:'Saloon',hatch:'Hatchback',van:'Van',hot:'80s hot hatch',compact:'Light blue van',ae86:'86 coupe'};
 const VALVE=['closed','half','open'];
 let valve=2,popT=0,lastThr=0;
 function nextValve(){
@@ -2589,7 +2619,7 @@ function nextModel(){
   const list=Object.keys(NAMES),style=list[(list.indexOf(player.T.name)+1)%list.length];
   if(player.bike)toggleBike();
   const still=Math.abs(player.vf||0)<1;
-  replacePlayer(style,style==='compact'?LIGHTBLUE:player.paint===LIGHTBLUE?COLOURS[0]:player.paint);say(NAMES[style]);
+  replacePlayer(style,style==='compact'?LIGHTBLUE:style==='ae86'?PANDA:player.paint===LIGHTBLUE||player.paint===PANDA?COLOURS[0]:player.paint);say(NAMES[style]);
   if(still)parkCar(player);else{player.sel='D';player.park=false;}
 }
 function nextPaint(){
@@ -3094,8 +3124,12 @@ function render(dt,eye){
   /* headset lenses are off-centre, so take the sky rays from the projection itself */
   fwd=V.add(fwd,V.add(V.mul(right,proj[8]/proj[0]),V.mul(upv,proj[9]/proj[5])));
 
+  { /* lift the land around the camera */
+    const k=DRIFT&&!race?1:0,h0=k*hillAt(camPos[2]);
+    for(const p of hillProgs){gl.useProgram(p.p);gl.uniform1f(p.u.uHill,k);gl.uniform1f(p.u.uHill0,h0);if(p.u.uTwist)gl.uniform1f(p.u.uTwist,DRIFT?14:0);}
+  }
   /* mirrored view for the wet road */
-  if(env.rain&&(eye||phone)){ /* too costly twice over: puddles just reflect the sky */
+  if(env.rain&&(eye||phone||DRIFT)){ /* too costly twice over: puddles just reflect the sky */
     gl.bindFramebuffer(gl.FRAMEBUFFER,refl.fb);gl.clearColor(env.fogA[0]*SCALE,env.fogA[1]*SCALE,env.fogA[2]*SCALE,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.clearColor(1,1,1,1);
   }else if(env.rain){
     const mirror=new Float32Array([1,0,0,0,0,-1,0,0,0,0,1,0,0,0,0,1]),rvp=mMul(vp,mirror);
@@ -3603,7 +3637,7 @@ function workBrake(src,hand,pos,squeeze){
 }
 
 /* ---- the three-lines button and its menu, pointed at and clicked with a trigger ---- */
-const MENU_IDS=['bPhoto','bFoot','bBike','bMirror','bHorn','bTime','bRain','bCar','bSwap','bPaint','bValve','bBox','bSlow','bSound','bFix','park','seat','exit','close'];
+const MENU_IDS=['bDrift','bPhoto','bFoot','bBike','bMirror','bHorn','bTime','bRain','bCar','bSwap','bPaint','bValve','bBox','bSlow','bSound','bFix','park','seat','exit','close'];
 const PANEL={x:0,y:-.04,z:-.6,w:.56,h:.46},ICON={x:-.26,y:-.14,z:-.55,w:.065,h:.065};
 const menu={open:false,hover:-1,dots:[],key:''};
 function menuLabel(id){
@@ -4041,7 +4075,7 @@ function bikeStep(c,dt){
 
 /* ---------- after you win ---------- */
 var mate=null,choiceKey='';
-const GENDERS=['Male','Female','Femboy'];
+const GENDERS=['Male','Female'];
 const OUTFITS={hoodie:'Hoodie and jeans',baggy:'Baggy hoodie and cargos',socks:'Jumper, skirt and thigh highs',track:'Tracksuit',smart:'Shirt and trousers'};
 function choices(){
   if(race){
@@ -4531,6 +4565,39 @@ function setPhoto(on){
 function togglePhoto(){setPhoto(!photo);say(photo?'Photoreal mode (beta)':'Standard look');}
 $('photoBtn').onclick=e=>{setPhoto(!photo);e.currentTarget.blur();};
 try{if(localStorage.getItem('sunbreak-photo'))setPhoto(true);}catch(e){}
+
+/* ---------- drift hills ---------- */
+var PANDA=PANDA||[.8,.81,.83];
+let driftScore=0,driftRun=0,driftHold=0;
+function setDrift(on){
+  if(race)endRace();
+  releaseCar();endPolice();enterCar(true);
+  if(on!==DRIFT){
+    DRIFT=on;
+    for(const [k,ch] of chunks){gl.deleteBuffer(ch.buf);chunks.delete(k);}
+    const s=roadS(player),d=1.75;
+    place(player,s,d,1,0);parkCar(player);
+    traffic.forEach(t=>spawnTraffic(t,60,320));
+    driftScore=driftRun=0;
+  }
+}
+function startDrift(){
+  setDrift(true);
+  if(player.bike)toggleBike();
+  replacePlayer('ae86',PANDA);parkCar(player);
+  $('go').click();
+  say('Drift hills. Floor it into the bends, or tap the handbrake');msgT=5;
+}
+/* points while the back is out */
+function driftStep(dt){
+  if(!DRIFT||race||foot||player.bike)return;
+  const c=player,f=Math.sin(c.psi),g=-Math.cos(c.psi),vf=c.vx*f+c.vz*g,vr=c.vx*-g+c.vz*f,v=Math.hypot(c.vx,c.vz),a=Math.abs(Math.atan2(vr,Math.abs(vf)));
+  if(v>7&&a>.2&&vf>0){driftRun+=dt*v*a*12;driftHold=1.2;if(driftRun>40){say('Drift '+(driftRun|0));msgT=.6;}}
+  else if(driftRun&&(driftHold-=dt)<=0){if(driftRun>60){driftScore+=driftRun|0;say('+'+(driftRun|0)+'   total '+driftScore);msgT=2.5;}driftRun=0;}
+}
+$('driftBtn').onclick=startDrift;
+$('bDrift').onclick=e=>{DRIFT?setDrift(false):(setDrift(true),replacePlayer('ae86',PANDA),parkCar(player));$('bDrift').textContent='Drift hills: '+(DRIFT?'on':'off');e.currentTarget.blur();};
+$('go').addEventListener('click',e=>{if(e.isTrusted)setDrift(false);},true);
 </script>
 
 </body></html>
