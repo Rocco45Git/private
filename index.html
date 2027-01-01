@@ -3460,11 +3460,12 @@ function advance(real){
   if(env.rain){wipePhase=(wipePhase+real*OMEGA)%(Math.PI*2);if(started&&Math.floor(wipePhase/Math.PI)!==was)audio.burst('lowpass',420,2,.12,.09);}
   let scale=1;
   if(slowMode==='on')scale=.25;
+  else if(xrS)slowT=0; /* crash slow-motion is off in the headset */
   else if(slowT>0){slowT-=real;scale=slowT>.35?.28:.6;}
   acc+=real*scale;
-  const h=1/120;let n=0;
-  while(acc>=h&&n<8){step(h);acc-=h;n++;}
-  if(n===8)acc=0;
+  const h=xrS?1/90:1/120,most=xrS?10:8;let n=0;
+  while(acc>=h&&n<most){step(h);acc-=h;n++;}
+  if(n===most)acc=0;
   shake*=Math.exp(-real*4);hitFlash*=Math.exp(-real*3);lurch.t+=real*scale;
   if(msgT>0){msgT-=real;if(msgT<=0)$('msg').style.opacity=0;}
 }
@@ -3620,6 +3621,22 @@ function vrRig(){
   const inv=new Float32Array([r[0],u[0],-f[0],0, r[1],u[1],-f[1],0, r[2],u[2],-f[2],0, -V.dot(r,O),-V.dot(u,O),V.dot(f,O),1]);
   return{r,u,f,at,inv};
 }
+/* the first bit of travel does nothing, and a firm pull counts as flat out */
+const pedal=v=>clamp((v-.18)/.74,0,1);
+let stuckFor=0,vrFps=72;
+function whyStuck(c,thr,brk,dt){
+  vrFps+=(1/Math.max(dt,.005)-vrFps)*.05;
+  const slow=Math.abs(c.vf||0)<4.5;
+  if(thr<.5||!slow||race){stuckFor=0;return;}
+  const auto=trans==='auto';
+  if(c.park&&(auto?c.sel!=='P':c.gear!==0)){setPark(false);say('Parking brake released');msgT=3;stuckFor=0;return;}
+  stuckFor+=dt;
+  if(stuckFor<2.5)return;
+  stuckFor=0;msgT=6;
+  if(auto&&(c.sel==='P'||c.sel==='N'))say('Pull the lever down to D');
+  else if(!auto&&c.gear===0)say('You are in neutral. Shift to 1st');
+  else say('Slow? Gas '+Math.round(thr*100)+' Brake '+Math.round(brk*100)+' Gear '+(auto?c.sel:c.gear)+' Fuel '+Math.round(life.fuel)+' Fps '+Math.round(vrFps)+(slowMode==='on'?' Slow-mo on':'')+(c.zone.front>.3?' Engine damaged':''));
+}
 function vrControls(frameX,rig,head,dt){
   const c=player;let steer=0,thr=0,brk=0,held=false,hover=-1,turn=0,onIt=0;
   menu.dots=[];
@@ -3680,14 +3697,14 @@ function vrControls(frameX,rig,head,dt){
     }
     if(press(12))menu.open=!menu.open; /* the menu button, on browsers that pass it on */
     if(src.handedness==='right'){
-      if(!pointing)thr=b(0); /* an open menu must not kill the pedals */
+      if(!pointing)thr=pedal(b(0)); /* an open menu must not kill the pedals */
       if(press(4)&&head&&!c.bike)recentre=[head.x,head.y,head.z];
       if(c.bike){ /* B shifts up, A shifts down */
         const up=press(5),down=press(4);
         if(up||down){if(trans!=='manual')toggleBox();shift(up?1:-1);pulse(src,.7,40);}
       }else if(press(5))repair();
     }else{
-      if(!pointing)brk=b(0);
+      if(!pointing)brk=pedal(b(0));
       if(Math.abs(ax)>.12)steer=Math.sign(ax)*(Math.abs(ax)-.12)/.88;
       if(press(3))setPark(!c.park);
       if(press(4))toggleBox();
@@ -3719,6 +3736,7 @@ function vrControls(frameX,rig,head,dt){
     if(c.wheelA!==undefined){c.wheelA+=(c.steer*5-c.wheelA)*Math.min(1,dt*9);if(Math.abs(c.wheelA-c.steer*5)<.02)c.wheelA=undefined;}
   }
   c.thr=thr;c.brk=brk;c.hand=false;
+  whyStuck(c,thr,brk,dt);
 }
 /* hands: stored as the controller reports them and placed in the car at the moment of drawing,
    so they can't trail behind at speed, and they turn as your wrists turn */
@@ -3916,7 +3934,7 @@ function drawUI(view,target){
 }
 function xrFrame(t,frameX){
   const s=frameX.session;s.requestAnimationFrame(xrFrame);
-  const real=Math.min(.05,(t-xrLast)/1000||.016);xrLast=t;
+  const real=Math.min(.1,(t-xrLast)/1000||.016); /* a slow headset must not mean a slow car */xrLast=t;
   const pose=frameX.getViewerPose(xrRef);if(!pose)return;
   let rig=vrRig();
   vrControls(frameX,rig,pose.transform.position,real);
