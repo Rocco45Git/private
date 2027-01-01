@@ -1,4 +1,7 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>html,body{margin:0;height:100%}[hidden]{display:none!important}</style>
 <title>Sunbreak Road</title>
 <meta name="claude:search" content="A 3D driving and crash game on a tree-lined road at golden hour with a pixel filter. Drive with keyboard, gamepad or touch, hit traffic and watch bodywork crumple, windows smash and wires spill out. Softbody style car crash sandbox.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -59,6 +62,7 @@ dd{margin:0}
 #goVR{margin-top:8px;background:none;color:inherit;border:1px solid currentColor;padding:9px 18px;font:inherit;cursor:pointer}
 #go{display:block;margin-top:14px}
 #bMore{display:none}
+.touch #carScreen,#wrap.touch #carScreen{top:calc(8px + env(safe-area-inset-top,0px))!important} /* clear of the steering buttons */
 @media (max-width:900px),(pointer:coarse){#bMore{display:block}#bar button:not(#bMore){display:none}#bar.open button:not(#bMore):not([hidden]){display:block}#bar #joinCode,#bar #netInfo{display:none}#bar.open #joinCode,#bar.open #netInfo{display:block}}
 @media (max-height:520px){#start dl{display:none}.pick{margin-bottom:6px}#go{margin-top:8px}}
 #err{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
@@ -3500,7 +3504,7 @@ function selState(c){
   const vf=c.vf||0,sel=c.sel||'D';
   if(xrS)return sel;
   if(vf<-.5)return'R';
-  return sel==='D'&&Math.abs(vf)<.45&&!(c.thr>0)?'P':sel;
+  return sel; /* D stays D when you are stopped, so shifting reads P R N D S */
 }
 function selStep(d){
   const i=clamp(SELS.indexOf(player.sel||'D')+d,0,4);
@@ -3549,8 +3553,8 @@ function drawGate(p,c){
 
 /* ---- the lever in your hand ---- */
 function gearFrom(side,fore){
+  if(side>1.4&&Math.abs(fore)>.25)return -1; /* the whole reverse slot is reverse, above and below */
   if(Math.abs(fore)<.6)return 0;
-  if(side>1.4)return fore<0?-1:0;
   return (Math.round(clamp(side,-1,1))+1)*2+(fore>0?1:2);
 }
 function leverAxes(c){
@@ -4285,7 +4289,7 @@ function bikeStep(c,dt){
 /* ---------- after you win ---------- */
 var mate=null,choiceKey='';
 const GENDERS=['Male','Female'];
-const OUTFITS={hoodie:'Hoodie and jeans',baggy:'Baggy hoodie and cargos',socks:'Jumper, skirt and thigh highs',track:'Tracksuit',peach:'Peach tracksuit',smart:'Shirt and trousers'};
+const OUTFITS={hoodie:'Hoodie and jeans',baggy:'Baggy hoodie and cargos',socks:'Black baggy jumper, skirt and striped thigh highs',track:'Tracksuit',peach:'Peach tracksuit',smart:'Shirt and trousers'};
 function choices(){
   if(race){
     if(race.phase==='pick')return[['flip','Flip them off'],['shoot','Shoot them'],['ask','Make friends'],['leave','Drive off']];
@@ -4395,14 +4399,15 @@ function goreStep(dt){
 /* ---- people ---- */
 function person(p,F,m,sit,head){ /* feet at F's origin, facing +z */
   const skin=[.55,.32,.22],fem=m.g!=='Male',o=m.o;
-  const top={hoodie:[.12,.16,.32],baggy:[.09,.14,.09],socks:[.5,.16,.3],track:[.02,.02,.025],peach:[.95,.27,.2],smart:[.75,.74,.7]}[o];
+  const top={hoodie:[.12,.16,.32],baggy:[.09,.14,.09],socks:[.018,.018,.022],track:[.02,.02,.025],peach:[.95,.27,.2],smart:[.75,.74,.7]}[o];
   const legs={hoodie:[.04,.08,.18],baggy:[.14,.11,.06],socks:skin,track:[.02,.02,.025],peach:[.95,.27,.2],smart:[.025,.025,.03]}[o];
-  const loose=o==='baggy'?1.45:o==='hoodie'?1.15:1,hip=sit?.45:.9;
+  const stripe=i=>i%2?[.82,.82,.8]:[.012,.012,.015];
+  const loose=o==='baggy'||o==='socks'?1.45:o==='hoodie'?1.15:1,hip=sit?.45:.9;
   for(const x of[-.1,.1]){
     const lw=.13*(o==='baggy'?1.35:1);
-    if(sit){cube(p,F,x,hip,.2,lw,lw,.42,legs);cube(p,F,x,.23,.4,lw,.44,lw,o==='socks'?[.015,.015,.018]:legs);
-      if(o==='socks')cube(p,F,x,hip,.3,.135,.135,.22,[.015,.015,.018]);}
-    else{cube(p,F,x,.45,0,lw,.9,lw,legs);if(o==='socks')cube(p,F,x,.34,0,.135,.66,.135,[.015,.015,.018]);}
+    if(sit){cube(p,F,x,hip,.2,lw,lw,.42,legs);if(o==='socks')for(let i=0;i<5;i++)cube(p,F,x,.054+i*.088,.4,lw+.005,.088,lw+.005,stripe(i));else cube(p,F,x,.23,.4,lw,.44,lw,legs);
+      if(o==='socks')for(let i=0;i<3;i++)cube(p,F,x,hip,.228+i*.072,.135,.135,.072,stripe(i));}
+    else{cube(p,F,x,.45,0,lw,.9,lw,legs);if(o==='socks')for(let i=0;i<8;i++)cube(p,F,x,.05+i*.083,0,.137,.083,.137,stripe(i));}
     cube(p,F,x,.04,sit?.46:.05,.13,.09,.24,[.6,.6,.62]);
   }
   if(o==='peach'){ /* bright side stripes and a waistband, so it reads as clothes */
@@ -5159,7 +5164,7 @@ drawFaces=function(vp){
 };
 
 /* ---- the car screen on your display ---- */
-const screenEl=document.createElement('div');
+const screenEl=document.createElement('div');screenEl.id='carScreen';
 screenEl.style.cssText='position:absolute;left:8px;top:40%;z-index:5;width:128px;padding:8px;border-radius:10px;background:rgba(8,20,34,.78);border:1px solid rgba(130,190,255,.35);color:#dbeaff;font:12px/1.5 sans-serif';
 screenEl.innerHTML='<button id="homeBtn" style="width:100%;padding:8px;border-radius:7px;border:0;background:#2c6cd6;color:#fff;font:700 13px sans-serif;cursor:pointer">&#8962; House</button><div id="lifeBox"></div>';
 $('wrap').appendChild(screenEl);
@@ -5763,5 +5768,3 @@ choose=function(id){
   choiceKey=null;
 };
 </script>
-
-</body></html>
