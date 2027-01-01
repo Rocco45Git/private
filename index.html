@@ -62,7 +62,8 @@ dd{margin:0}
 #goVR{margin-top:8px;background:none;color:inherit;border:1px solid currentColor;padding:9px 18px;font:inherit;cursor:pointer}
 #go{display:block;margin-top:14px}
 #bMore{display:none}
-.touch #carScreen,#wrap.touch #carScreen{top:calc(8px + env(safe-area-inset-top,0px))!important} /* clear of the steering buttons */
+.touch #carScreen,#wrap.touch #carScreen{top:var(--homeTop,calc(8px + env(safe-area-inset-top,0px)))!important} /* clear of the steering buttons */
+#bar.open{z-index:8} /* the open menu sits above everything, so every option can be tapped */
 @media (max-width:900px),(pointer:coarse){#bMore{display:block}#bar button:not(#bMore){display:none}#bar.open button:not(#bMore):not([hidden]){display:block}#bar #joinCode,#bar #netInfo{display:none}#bar.open #joinCode,#bar.open #netInfo{display:block}}
 @media (max-height:520px){#start dl{display:none}.pick{margin-bottom:6px}#go{margin-top:8px}}
 #err{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
@@ -5168,6 +5169,15 @@ const screenEl=document.createElement('div');screenEl.id='carScreen';
 screenEl.style.cssText='position:absolute;left:8px;top:40%;z-index:5;width:128px;padding:8px;border-radius:10px;background:rgba(8,20,34,.78);border:1px solid rgba(130,190,255,.35);color:#dbeaff;font:12px/1.5 sans-serif';
 screenEl.innerHTML='<button id="homeBtn" style="width:100%;padding:8px;border-radius:7px;border:0;background:#2c6cd6;color:#fff;font:700 13px sans-serif;cursor:pointer">&#8962; House</button><div id="lifeBox"></div>';
 $('wrap').appendChild(screenEl);
+/* while the settings menu is open the House panel drops below it, then goes back up */
+function placeHome(){
+  const open=$('bar').classList.contains('open');
+  if(!open){screenEl.style.removeProperty('--homeTop');return;}
+  const top=Math.min($('bar').getBoundingClientRect().bottom+8,innerHeight-screenEl.offsetHeight-6);
+  screenEl.style.setProperty('--homeTop',Math.max(8,top)+'px');
+}
+$('bMore').addEventListener('click',()=>requestAnimationFrame(placeHome));
+addEventListener('resize',()=>requestAnimationFrame(placeHome));
 $('homeBtn').onclick=e=>{goHome();e.currentTarget.blur();};
 setInterval(()=>{
   screenEl.style.display=started&&!xrS?'':'none';
