@@ -1,4 +1,7 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>html,body{margin:0;height:100%}[hidden]{display:none!important}</style>
 <title>Sunbreak Road</title>
 <meta name="claude:search" content="A 3D driving and crash game on a tree-lined road at golden hour with a pixel filter. Drive with keyboard, gamepad or touch, hit traffic and watch bodywork crumple, windows smash and wires spill out. Softbody style car crash sandbox.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -59,7 +62,7 @@ dd{margin:0}
 #goVR{margin-top:8px;background:none;color:inherit;border:1px solid currentColor;padding:9px 18px;font:inherit;cursor:pointer}
 #go{display:block;margin-top:14px}
 #bMore{display:none}
-@media (max-width:900px),(pointer:coarse){#bMore{display:block}#bar button:not(#bMore){display:none}#bar.open button:not(#bMore):not([hidden]){display:block}}
+@media (max-width:900px),(pointer:coarse){#bMore{display:block}#bar button:not(#bMore){display:none}#bar.open button:not(#bMore):not([hidden]){display:block}#bar #joinCode,#bar #netInfo{display:none}#bar.open #joinCode,#bar.open #netInfo{display:block}}
 @media (max-height:520px){#start dl{display:none}.pick{margin-bottom:6px}#go{margin-top:8px}}
 #err{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
 </style>
@@ -81,6 +84,10 @@ dd{margin:0}
     <button id="bFoot">Get out (L)</button>
     <button id="bBike">Motorbike: off (O)</button>
     <button id="bHorn">Horn (H)</button>
+    <button id="bHost">Host a game</button>
+    <input id="joinCode" placeholder="Room code" maxlength="5" autocomplete="off" aria-label="Room code" style="font:inherit;padding:8px;text-transform:uppercase;min-width:0">
+    <button id="bJoin">Join game</button>
+    <div id="netInfo" style="font-size:12px;opacity:.85">Multiplayer: host, then give friends the code</div>
     <button id="bMirror">Mirrors: off (I)</button>
     <button id="bBox">Gearbox: auto (J)</button>
     <button id="bSwap">Swap car (F)</button>
@@ -2689,6 +2696,7 @@ let recycleT=0;
 function step(dt){
   raceStep(dt);driftStep(dt);goreStep(dt);footStep(dt);policeStep(dt,crashBlood());
   for(const c of cars){
+    if(c.net){netMove(c,dt);c.soft(dt);continue;}
     if(c.cop)policeDrive(c,dt);
     else if(c.halt&&halt)haltDrive(c,dt);
     else if(c!==player&&!(race&&c===race.npc))drive(c,dt);
@@ -3081,7 +3089,7 @@ function rainUniforms(p,c){
 function drawModels(p,depth){
   for(const c of visible){
     if(c===player&&rv)continue;
-    if(c===player&&c.bike){drawBike(p,c,depth);continue;}
+    if((c===player||c.net)&&c.bike){drawBike(p,c,depth);continue;}
     bindAttribs(p,c.buf,11,depth?[['aPos',3,0]]:CAR_LAYOUT);
     gl.uniformMatrix4fv(p.u.uModel,false,c.model);
     if(!depth){
@@ -3667,8 +3675,8 @@ function vrControls(frameX,rig,head,dt){
     if(src.handedness==='right'){
       if(!pointing&&!menu.open)thr=b(0);
       if(press(4)&&head&&!c.bike)recentre=[head.x,head.y,head.z];
-      if(c.bike){ /* A shifts up, B shifts down */
-        const up=press(4),down=press(5);
+      if(c.bike){ /* B shifts up, A shifts down */
+        const up=press(5),down=press(4);
         if(up||down){if(trans!=='manual')toggleBox();shift(up?1:-1);pulse(src,.7,40);}
       }else if(press(5))repair();
     }else{
@@ -3676,7 +3684,9 @@ function vrControls(frameX,rig,head,dt){
       if(Math.abs(ax)>.12)steer=Math.sign(ax)*(Math.abs(ax)-.12)/.88;
       if(press(3))setPark(!c.park);
       if(press(4))toggleBox();
-      if(press(5))nextModel();
+      if(press(5)){ /* on the bike Y is gear down, never a change of vehicle */
+        if(c.bike){if(trans!=='manual')toggleBox();shift(-1);pulse(src,.7,40);}else nextModel();
+      }
     }
     const pose=src.gripSpace&&frameX.getPose(src.gripSpace,xrRef);
     if(pose){
@@ -3799,7 +3809,7 @@ function workBrake(src,hand,pos,squeeze){
 }
 
 /* ---- the three-lines button and its menu, pointed at and clicked with a trigger ---- */
-const MENU_IDS=['bHome','bDrift','bPhoto','bFoot','bBike','bMirror','bHorn','bTime','bRain','bCar','bSwap','bPaint','bValve','bBox','bSlow','bSound','bFix','park','seat','exit','close'];
+const MENU_IDS=['bHome','bHost','bDrift','bPhoto','bFoot','bBike','bMirror','bHorn','bTime','bRain','bCar','bSwap','bPaint','bValve','bBox','bSlow','bSound','bFix','park','seat','exit','close'];
 const PANEL={x:0,y:-.04,z:-.6,w:.56,h:.46},ICON={x:-.26,y:-.14,z:-.55,w:.065,h:.065};
 const menu={open:false,hover:-1,dots:[],key:''};
 function menuLabel(id){
@@ -5066,7 +5076,7 @@ drawExtras=function(p){
   for(const a of nearSites(s))if(Math.abs(a.s-s)<range)drawSite(p,a,Math.abs(a.s-s)>60);
   if(!rv&&player.T.name==='rv'&&!(camMode>=2&&!foot))drawRVOutside(p);
   if(rv){if(!p.u.uVP)drawRVInside(p);} /* WebGL draws it in the pass below */
-  else if(camMode===2&&!foot&&!player.bike){ /* the car's screen on the dashboard */
+  else if(camMode===2&&!foot&&!player.bike&&!xrS){ /* the car's screen on the dashboard */
     const c=player,y=isVan(c.T.name)?1.2:.98,z=c.T.st.wind[1]-.36,B=(x,yy,zz,w,h,d,col)=>cube(p,c.model,x,yy,zz,w,h,d,col);
     B(.02,y,z,.24,.15,.02,[.01,.01,.012]);B(.02,y,z-.012,.215,.126,.004,[.02,.12,.3]);
     for(let i=0;i<3;i++)B(.02,y+.035-i*.014,z-.016,.03+i*.034,.012,.003,[.9,1.2,1.5]);
@@ -5127,11 +5137,14 @@ const nearTent=()=>{if(!foot||foot.dead)return null;for(const c of campsNear(-fo
 
 /* ---- the creature ---- */
 var creature=null,woodsTime=0,nextAt=9,scareAt=0;
+let cry=null,cryAt=0;
+function hush(){if(cry){cry.disconnect();cry=null;}cryAt=0;}
 function scream(loud){
   const x=audio.ctx;if(!x||!audio.on)return;
   const t=x.currentTime,out=x.createGain();
   out.gain.setValueAtTime(.001,t);out.gain.linearRampToValueAtTime(loud,t+.15);out.gain.linearRampToValueAtTime(loud*.8,t+1.8);out.gain.linearRampToValueAtTime(.001,t+2.8);
-  out.connect(x.destination);
+  if(!cry){cry=x.createGain();cry.connect(x.destination);}
+  out.connect(cry);
   for(const [f,type,g] of[[31,'sawtooth',.6],[47,'sawtooth',.4],[62,'square',.18],[118,'sawtooth',.1]]){
     const o=x.createOscillator(),v=x.createGain(),wob=x.createOscillator(),depth=x.createGain();
     o.type=type;o.frequency.setValueAtTime(f*1.35,t);o.frequency.linearRampToValueAtTime(f*.8,t+2.8);
@@ -5146,7 +5159,7 @@ function spawnCreature(){
   const d=(x-roadX(-z))*side;x=roadX(-z)+clamp(d,20,66)*side;
   creature={x,z,yaw:0,state:'watch',t:time,step:0};
 }
-function scare(why){creature.state='flee';creature.t=time;scream(.35);say(why);msgT=4;}
+function scare(why){creature.state='flee';creature.t=time;hush();say(why);msgT=4;}
 function creatureStep(dt){
   if(tent&&!foot)tent=null;
   if(!creature){
@@ -5155,15 +5168,17 @@ function creatureStep(dt){
     return;
   }
   const c=creature,p=whereAmI(),dx=p[0]-c.x,dz=p[1]-c.z,dist=Math.hypot(dx,dz)||1;
-  const gone=()=>{creature=null;woodsTime=0;nextAt=20+Math.random()*30;};
+  const gone=()=>{hush();creature=null;woodsTime=0;nextAt=20+Math.random()*30;};
   c.yaw=Math.atan2(dx,dz);
+  /* it never stops screaming while it is after you: louder the closer it gets */
+  if(c.state!=='flee'&&(time>=cryAt||time<cryAt-5)){cryAt=time+2.3;scream(clamp(1.1-dist/60,.25,1));}
   const go=v=>{c.x+=dx/dist*v*dt;c.z+=dz/dist*v*dt;c.step+=Math.abs(v)*dt;};
   if(c.state==='flee'){c.yaw+=Math.PI;go(-9);if(time-c.t>4||dist>70)gone();return;}
   if(dist>85){say('You lost it');msgT=3;gone();return;}
   if(nearSites(-p[1]).some(a=>{if(a.kind!=='gas')return false;const q=toSite(frameOf(a),a,p[0],p[1]);return q[0]>-6&&q[0]<17&&Math.abs(q[1])<14;})){scare('The lights of the gas station scare it off');return;}
   if(c.state==='watch'){
     go(dist>22?1.1:.35);
-    if(dist<17){c.state='chase';c.t=time;scream(1);shake=.5;say('RUN! Get to your car, a tent or a gas station');msgT=5;}
+    if(dist<17){c.state='chase';c.t=time;hush();shake=.5;say('RUN! Get to your car, a tent or a gas station');msgT=5;}
     else if(!inWoods()&&time-c.t>12)gone();
     return;
   }
@@ -5174,10 +5189,9 @@ function creatureStep(dt){
     return;
   }
   c.hid=0;
-  if(time-scareAt>9){scareAt=time;scream(.7);}
   const v=foot?3.3:Math.min(8,4+(time-c.t)*.15);
   if(dist>(foot?.9:2.4))go(v);
-  else if(foot&&!foot.dead){foot.dead=time;foot.fx=dx/dist*5;foot.fz=dz/dist*5;splatAt=time;shake=1;scream(1);say('It got you');msgT=4;gone();}
+  else if(foot&&!foot.dead){foot.dead=time;foot.fx=dx/dist*5;foot.fz=dz/dist*5;splatAt=time;shake=1;hush();say('It got you');msgT=4;gone();}
   else if(!foot){shake=.8;player.vx+=dx/dist*2;player.vz+=dz/dist*2;audio.burst('lowpass',200,2,1,.25);say('It is on the car. DRIVE');msgT=2;c.x-=dx/dist*2.5;c.z-=dz/dist*2.5;}
 }
 const woodsFootStep=footStep;
@@ -5311,6 +5325,145 @@ drive=function(c,dt){
   const e=target-sp;
   c.thr=clamp(e*.4,0,.8);c.brk=e<-1?clamp(-e*.22,0,1):0;c.hand=false;
 };
-</script>
 
-</body></html>
+/* ---- safety net: a car that gets flung to nowhere leaves only sky on screen, so put it back ---- */
+let good=null;
+const netFootStep=footStep;
+footStep=function(dt){
+  const c=player,ok=Number.isFinite(c.x+c.z+c.psi+c.vx+c.vz+c.w)&&c.P.every(Number.isFinite)&&Math.abs(c.vx)+Math.abs(c.vz)<200;
+  if(ok)good={x:c.x,z:c.z,psi:c.psi};
+  else{
+    const g=good||{x:roadX(12)-1.75,z:-12,psi:roadHeading(12)};
+    c.repair();c.x=g.x;c.z=g.z;c.psi=g.psi;c.vx=c.vz=c.w=c.pitch=c.roll=c.vp=c.vr=c.steer=0;c.updateModel();
+    camPsi=g.psi;roadCam=null;shake=0;centreView();say('The car glitched, so it has been put back');msgT=4;
+  }
+  netFootStep(dt);
+};
+/* if something does break, say what, so it can be reported */
+addEventListener('error',e=>{say('Error: '+String(e.message).slice(0,90));msgT=8;});
+/* ---------- multiplayer: the host's own device runs the room, PeerJS only introduces players ---------- */
+const NET_LIB='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const net={peer:null,host:false,code:'',conns:[],others:new Map(),me:'h',timer:0,joined:false};
+const netSay=t=>{$('netInfo').textContent=t;};
+const netCount=()=>net.others.size+1;
+function netButtons(){
+  $('bHost').textContent=!net.peer?'Host a game':net.host?'Room '+net.code+' ('+netCount()+' in) - stop':'In room '+net.code+' - leave';
+}
+function netLib(ok){
+  if(window.Peer){ok();return;}
+  if(!window.RTCPeerConnection){netSay('This browser cannot do multiplayer');return;}
+  netSay('Connecting...');
+  const s=document.createElement('script');s.src=NET_LIB;s.onload=ok;
+  s.onerror=()=>{s.remove();netSay('Could not load multiplayer. Use the game hosted on your own site');};
+  document.head.appendChild(s);
+}
+function netStop(why){
+  clearInterval(net.timer);
+  const p=net.peer;net.peer=null;net.conns=[];net.joined=false;
+  if(p)try{p.destroy();}catch(e){}
+  for(const id of Array.from(net.others.keys()))netDrop(id);
+  netButtons();netSay(why||'Multiplayer off');
+}
+function netOpen(host,code){
+  netLib(()=>{
+    netStop('Connecting...');
+    const p=new Peer(host?'sunbreak-rh-'+code:undefined);
+    net.peer=p;net.host=host;net.code=code;net.me='h';netButtons();
+    const slow=setTimeout(()=>{if(net.peer===p&&!net.joined)netStop('Could not connect. Check the code, and use the game hosted on your own site');},15000);
+    const ready=()=>{net.joined=true;clearTimeout(slow);clearInterval(net.timer);net.timer=setInterval(netSend,66);netButtons();};
+    p.on('error',e=>{if(net.peer===p&&(!net.joined||e.type==='peer-unavailable'))netStop(e.type==='peer-unavailable'?'No room with that code':'Connection failed ('+e.type+')');});
+    p.on('open',id=>{
+      if(net.peer!==p)return;
+      if(host){ready();netSay('Room code '+code+'. Friends type it in and press Join');say('Room code '+code);msgT=6;return;}
+      net.me=id;
+      const c=p.connect('sunbreak-rh-'+code);
+      c.on('open',()=>{net.conns=[c];ready();netSay('Joined room '+code);say('Joined '+code);msgT=4;});
+      c.on('data',netGot);
+      c.on('close',()=>{if(net.peer===p)netStop('The host left');});
+    });
+    if(host)p.on('connection',c=>{
+      c.on('open',()=>{if(net.conns.length>=7){c.close();return;}net.conns.push(c);});
+      c.on('data',d=>{
+        if(!d||!d.s)return;
+        netTake(c.peer,d.s);
+      });
+      c.on('close',()=>{net.conns=net.conns.filter(x=>x!==c);netDrop(c.peer);});
+    });
+  });
+}
+const netMine=()=>({st:player.T.name,pt:player.paint.slice(0,3),b:!!player.bike,
+  v:[player.x,player.z,player.psi,player.vx,player.vz,player.steer||0,player.lean||0,player.pitch||0,player.roll||0],
+  f:foot?[foot.x,foot.z,foot.yaw]:null});
+function netSend(){
+  const now=performance.now();
+  for(const [id,o] of net.others)if(now-o.seen>8000)netDrop(id);
+  if(net.host){
+    const all={h:netMine()};
+    for(const [id,o] of net.others)all[id]=o.s;
+    const msg={all,w:[env.time,env.rain?1:0,DRIFT?1:0]};
+    for(const c of net.conns)if(c.open)c.send(msg);
+  }else for(const c of net.conns)if(c.open)c.send({s:netMine()});
+  netButtons();
+}
+function netGot(d){
+  if(!d||!d.all)return;
+  const first=!net.others.has('h');
+  for(const id in d.all)if(id!==net.me)netTake(id,d.all[id]);
+  for(const id of Array.from(net.others.keys()))if(!d.all[id])netDrop(id);
+  const w=d.w;
+  if(w&&!race){
+    if(!!w[2]!==DRIFT)setDrift(!!w[2]);
+    if(TIMES[w[0]]&&(env.time!==w[0]||env.rain!==!!w[1])){env.time=w[0];env.rain=!!w[1];refreshSky();}
+  }
+  const h=net.others.get('h');
+  if(first&&h&&!race){releaseCar();enterCar(true);place(player,-h.s.v[1]-9,1.75,1,0);parkCar(player);}
+}
+/* only take in what looks like a real player */
+function netTake(id,s){
+  if(!s||!Object.prototype.hasOwnProperty.call(TEMPLATES,s.st)||!Array.isArray(s.v)||s.v.length!==9||!s.v.every(Number.isFinite))return;
+  if(!Array.isArray(s.pt)||s.pt.length!==3||!s.pt.every(Number.isFinite))return;
+  if(s.f&&!(Array.isArray(s.f)&&s.f.length===3&&s.f.every(Number.isFinite)))return;
+  let o=net.others.get(id);
+  const key=s.st+s.pt.join();
+  if(!o||o.key!==key){
+    if(o)netDrop(id);
+    const c=new Car(s.st,s.pt);c.net=true;c.lite=true;c.x=s.v[0];c.z=s.v[1];c.psi=s.v[2];c.updateModel();
+    o={car:c,key};net.others.set(id,o);cars.push(c);c.netOf=o;
+    say('A player is here');msgT=2;
+  }
+  o.s=s;o.seen=performance.now();o.car.bike=!!s.b;
+}
+function netDrop(id){
+  const o=net.others.get(id);if(!o)return;
+  net.others.delete(id);
+  const i=cars.indexOf(o.car);if(i>0)cars.splice(i,1);
+  o.car.wires=[];gl.deleteBuffer(o.car.buf);gl.deleteBuffer(o.car.gbuf);
+}
+function netMove(c,dt){
+  const o=c.netOf,v=o.s.v,age=Math.min(.25,(performance.now()-o.seen)/1000),k=Math.min(1,dt*12);
+  const tx=v[0]+v[3]*age,tz=v[1]+v[4]*age,far=Math.hypot(tx-c.x,tz-c.z)>15;
+  c.x+=(tx-c.x)*(far?1:k);c.z+=(tz-c.z)*(far?1:k);
+  c.psi+=Math.atan2(Math.sin(v[2]-c.psi),Math.cos(v[2]-c.psi))*k;
+  c.vx=v[3];c.vz=v[4];c.w=0;c.steer=v[5];c.lean=v[6];c.pitch=v[7];c.roll=v[8];
+  c.vf=c.vx*Math.sin(c.psi)-c.vz*Math.cos(c.psi);c.spin=(c.spin||0)+c.vf/.32*dt;
+}
+const netExtras=drawExtras;
+drawExtras=function(p){
+  netExtras.apply(this,arguments);
+  for(const o of net.others.values()){
+    const f=o.s.f;
+    if(f)person(p,mMul(move(f[0],.05,f[1]),rotY(Math.atan2(Math.sin(f[2]),-Math.cos(f[2])))),{g:'Male',o:'track'},false);
+  }
+};
+$('bHost').onclick=()=>{
+  if(net.peer){netStop();return;}
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  netOpen(true,Array.from({length:5},()=>A[Math.floor(Math.random()*A.length)]).join(''));
+};
+$('bJoin').onclick=()=>{
+  const code=$('joinCode').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{5}$/.test(code)){netSay('Type the 5 letter room code first');return;}
+  netOpen(false,code);
+};
+for(const t of['keydown','keyup'])$('joinCode').addEventListener(t,e=>e.stopPropagation());
+</script>
