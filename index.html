@@ -1,7 +1,4 @@
-<!doctype html>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<style>html,body{margin:0;height:100%}[hidden]{display:none!important}</style>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Sunbreak Road</title>
 <meta name="claude:search" content="A 3D driving and crash game on a tree-lined road at golden hour with a pixel filter. Drive with keyboard, gamepad or touch, hit traffic and watch bodywork crumple, windows smash and wires spill out. Softbody style car crash sandbox.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -89,6 +86,7 @@ dd{margin:0}
     <button id="bHost">Host a game</button>
     <input id="joinCode" placeholder="Room code" maxlength="5" inputmode="numeric" autocomplete="off" aria-label="Room code" style="font:inherit;padding:8px;text-transform:uppercase;min-width:0">
     <button id="bJoin">Join game</button>
+    <button id="bShifter">Shifter: stock</button>
     <button id="bGrab">Players can kidnap me: off</button>
     <div id="netInfo" style="font-size:12px;opacity:.85">Multiplayer: host, then give friends the code</div>
     <button id="bMirror">Mirrors: off (I)</button>
@@ -1153,6 +1151,8 @@ function campAt(i){
 }
 const campClear=(c,s,d)=>c&&Math.sign(d)===c.side&&Math.abs(s-c.s)<8&&Math.abs(d-c.d)<8;
 const isVan=n=>n==='van'||n==='rv';
+/* how much higher than a car you sit */
+const cabLift=n=>n==='bus'?.45:isVan(n)?.22:0;
 const railSide=i=>{const r=rng(i*977+13)(),side=r<0.2?-1:r<0.4?1:0;return side&&siteNear(i*CHUNK+20,side,36)?0:side;};
 
 function buildChunk(i){
@@ -1340,6 +1340,8 @@ const STYLES={
     belt:[[-2.25,.98],[1,.95],[2.25,.86]],roof:.69,rearGlass:[-1.86,-1.72],win:[[-1.35,-.55],[-.43,.70]],wind:[.32,1.0]},
   ae86:{top:[[-2.05,.86],[-2.0,1.04],[-1.6,1.09],[-.8,1.37],[-.25,1.42],[.28,1.39],[.98,.97],[1.9,.82],[2.05,.69],[2.1,.65]],
     belt:[[-2.25,.95],[-1,.96],[1,.9],[2.25,.74]],roof:.61,rearGlass:[-1.5,-.86],win:[[-1.02,-.22],[-.12,.66]],wind:[.3,.98]},
+  bus:{top:[[-4.4,1.0],[-4.34,2.82],[-4.05,2.95],[2.5,2.95],[2.72,2.86],[2.84,2.55],[3.12,1.15],[3.2,.8]],
+    belt:[[-4.4,1.22],[2.2,1.2],[3.2,.98]],roof:.84,rearGlass:null,win:[[-3.85,-.8],[-.62,2.35]],wind:[2.84,3.12]},
   compact:{top:[[-2.25,1.02],[-2.24,1.14],[-2.17,1.69],[-2.13,1.77],[-2.0,1.85],[.1,1.87],[.45,1.74],[1.2,1.10],[1.95,.95],[2.14,.83],[2.2,.77]],
     belt:[[-2.3,1.05],[.5,1.04],[1.2,.98],[2.25,.84]],roof:.76,rearGlass:[-2.24,-2.17],win:[[-.2,.78]],wind:[.5,1.15]}
 };
@@ -1350,7 +1352,7 @@ function curve(pts,z){
 }
 const PANE_WIND=0,PANE_REAR=1;
 const PART_BODY=0,PART_HOOD=1,PART_FB=2,PART_RB=3,PART_ML=4,PART_MR=5;
-const MASS={e36:1360,saloon:1420,hatch:1180,van:2100,rv:3200,hot:1010,compact:1450,ae86:970};
+const MASS={e36:1360,saloon:1420,hatch:1180,van:2100,rv:3200,hot:1010,compact:1450,ae86:970,bus:7200};
 
 function buildTemplate(name){
   const st=STYLES[name];
@@ -1590,7 +1592,7 @@ function buildTemplate(name){
   }
   const cowl=st.wind[1];
   for(const s of[-1,1]){
-    const part=s<0?PART_ML:PART_MR,mz=st.wind[1]-.3,my=isVan(name)?1.2:1.04,c=[s*1.0,my,mz];
+    const part=s<0?PART_ML:PART_MR,mz=st.wind[1]-.3,my=name==='bus'?1.9:isVan(name)?1.2:1.04,c=[s*1.0,my,mz];
     const f=[[s*.95,my-.045,mz+.05],[s*1.09,my-.03,mz+.02],[s*1.075,my+.05,mz+.02],[s*.96,my+.055,mz+.05]];
     const b=[[s*.94,my-.055,mz-.045],[s*1.11,my-.04,mz-.045],[s*1.095,my+.065,mz-.045],[s*.95,my+.07,mz-.045]];
     for(let k=0;k<4;k++){const n=(k+1)%4;quad(f[k],f[n],b[n],b[k],0,part,-1,c);}
@@ -1601,13 +1603,26 @@ function buildTemplate(name){
     for(const s of[-.5,.5]){const y=curve(st.top,1.76);box(s,y+.035,1.76,.15,.052,.09,0,PART_HOOD);box(s,y+.038,1.855,.12,.036,.008,3,PART_HOOD);}
     box(0,curve(st.top,-1.98)+.03,-1.98,.62,.028,.07,1,PART_BODY);
   }
+  if(name==='bus'){
+    /* destination board, roof pods, the front and middle doors on the kerb side, window pillars */
+    box(0,2.7,2.86,.62,.13,.04,1,PART_BODY);
+    for(let k=0;k<11;k++){if(k===3)continue;box(-.45+k*.09,2.7,2.902,.028,.06+(k%3)*.012,.004,10,PART_BODY);}
+    box(0,2.99,-1.6,.6,.06,.7,8,PART_BODY,3);box(0,2.98,.9,.45,.035,.35,1,PART_BODY);
+    for(const z of[1.85,-1.35]){
+      box(-.94,1.25,z,.012,.9,.5,1,PART_BODY,3);
+      for(const dz of[-.25,.25])box(-.955,1.5,z+dz,.006,.55,.2,17,PART_BODY,2);
+      box(-.957,1.25,z,.006,.9,.012,5,PART_BODY);
+    }
+    for(const s of[-1,1])for(const z of[-2.85,-1.8,.35,1.35])box(s*.9,1.88,z,.03,.52,.035,1,PART_BODY,2);
+    for(const s of[-1,1])box(s*.94,.86,-.6,.008,.09,2.9,10,PART_BODY,6); /* livery stripe */
+  }
   /* engine bay, then cabin */
   box(0,.56,cowl+.42,.55,.1,.32,12,PART_BODY,3);
   box(-.15,.69,cowl+.42,.24,.04,.2,5,PART_BODY,2);box(.42,.67,cowl+.3,.12,.06,.12,1,PART_BODY);
   box(.38,.69,cowl+.62,.1,.05,.08,9,PART_BODY);box(0,.55,z1-.27,.58,.16,.04,1,PART_BODY);
   /* ---- cabin ---- */
   const cabStart=verts.length;
-  const van=isVan(name),lift=van?.22:0,seatZ=van?.55:-.18;
+  const van=isVan(name),bus=name==='bus',lift=cabLift(name),seatZ=bus?cowl-1.05:van?.55:-.18;
   const D=(z,y)=>[cowl+z,y+lift];
   const K={e36:{dash:13,low:13,trim:13,seat:14,side:13,door:13,inset:14,belt:1},
     saloon:{dash:13,low:27,trim:25,seat:27,side:27,door:13,inset:25,belt:1},
@@ -1617,6 +1632,40 @@ function buildTemplate(name){
     van:{dash:13,low:13,trim:13,seat:14,side:13,door:13,inset:14,belt:1},
     ae86:{dash:13,low:13,trim:8,seat:1,side:14,door:13,inset:18,belt:1},
     compact:{dash:13,low:16,trim:8,seat:16,side:16,door:13,inset:16,belt:1}}[name];
+  function busCabin(){
+    const y=v=>v+lift,zd=cowl-.3;
+    const ring=(x,yy,z,r,mat)=>tube(Array.from({length:13},(_,i)=>[x+Math.cos(i/12*6.283)*r,yy+Math.sin(i/12*6.283)*r,z]),.006,mat,PART_BODY,4);
+    /* a flat slab of a dash with a driver's binnacle, dials and rows of switches */
+    prism([D(.06,.9),D(-.3,.9),D(-.36,.84),D(-.34,.5),D(.06,.5)],-.84,.84,13);
+    prism([D(-.18,1.0),D(-.36,.99),D(-.38,.9),D(-.18,.9)],.14,.72,1);
+    for(const gx of[.34,.5]){ring(gx,y(.932),cowl-.385,.064,8);tube([[gx,y(.932),cowl-.386],[gx-.035,y(.96),cowl-.386]],.004,18,PART_BODY,3);}
+    for(let k=0;k<6;k++){box(.67+(k%2)*.07,y(.86-Math.floor(k/2)*.06),cowl-.37,.025,.019,.008,k===0?4:k===3?10:9,PART_BODY);}
+    box(-.05,y(.93),zd,.09,.07,.05,1,PART_BODY);box(-.05,y(.95),zd-.052,.065,.035,.003,15,PART_BODY); /* ticket machine */
+    box(-.28,y(.92),zd,.06,.012,.07,8,PART_BODY);                                                     /* cash tray */
+    /* driver's seat, sprung on a post */
+    const seat=(x,z,w,base,mat,post)=>{
+      box(x,base,z,w,.05,.24,mat,PART_BODY,2);box(x,base+.33,z-.27,w,.31,.05,mat,PART_BODY,2);
+      box(x,base+.65,z-.29,w*.8,.04,.045,10,PART_BODY);box(x,(base+.5)/2,z,post,(base-.5)/2,post,8,PART_BODY);
+    };
+    seat(.4,seatZ,.22,y(.45),1,.05);
+    /* partition behind the driver, and the floor with a ribbed aisle */
+    box(.48,.86,seatZ-.48,.36,.32,.018,8,PART_BODY,3);box(.48,1.86,seatZ-.48,.36,.018,.022,10,PART_BODY,3);
+    for(const px of[.13,.83])box(px,1.34,seatZ-.48,.016,.52,.018,10,PART_BODY,2);
+    box(0,.48,-.9,.84,.03,3.2,14,PART_BODY,12);
+    /* passenger benches down both sides, moquette with yellow grab handles */
+    for(let z=seatZ-1.05;z>-3.4;z-=.74)for(const s of[-1,1])if(!(s<0&&Math.abs(z+1.35)<.55))seat(s*.56,z,.26,.82,16,.025);
+    box(0,.86,-3.98,.8,.06,.24,16,PART_BODY,4);box(0,1.2,-4.24,.8,.3,.05,16,PART_BODY,4);
+    /* poles, ceiling rails, bell pushes and strip lights */
+    for(const s of[-1,1]){
+      tube(Array.from({length:12},(_,i)=>[s*.28,2.42,lerp(-3.4,seatZ-.6,i/11)]),.016,10,PART_BODY,5);
+      for(const z of[seatZ-.68,-1.75,-3.1]){tube([[s*.28,.5,z],[s*.28,1.45,z],[s*.28,2.42,z]],.018,10,PART_BODY,5);box(s*.28,1.5,z+.024,.02,.026,.008,4,PART_BODY);}
+      box(s*.5,2.74,-.9,.06,.008,2.6,9,PART_BODY,10);
+      box(s*.86,1.12,-.9,.014,.05,3.0,13,PART_BODY,10);
+    }
+    box(0,2.62,seatZ-.5,.34,.08,.02,1,PART_BODY);for(let k=-2;k<=2;k++)box(k*.1,2.62,seatZ-.478,.03,.035,.004,10,PART_BODY);
+    box(0,y(1.5),cowl-.25,.09,.035,.012,5,PART_BODY); /* inside mirror */
+  }
+  if(bus)busCabin();else{
   /* dashboard: soft top, trim strip, lower fascia */
   prism([D(.06,.93),D(-.24,.945),D(-.3,.91),D(-.28,.86),D(.06,.84)],-.79,.79,K.dash);
   prism([D(-.265,.86),D(-.285,.835),D(-.25,.825),D(-.23,.855)],-.78,.78,K.trim);
@@ -1738,6 +1787,7 @@ function buildTemplate(name){
     box(0,.965,seatZ-.55,.42,.15,.11,1,PART_BODY,3);
     for(const x of[-.2,.2]){hoop(x,.965,seatZ-.43,.11,8,.012);hoop(x,.965,seatZ-.43,.05,5,.014);}
     for(const s of[-1,1])box(s*.79,.6,seatZ+.3,.006,.085,.085,8,PART_BODY);
+  }
   }
   for(let i=cabStart;i<verts.length;i++){const v=verts[i];v.mat+=32; /* marks interior parts for the shader */
     v.p=[v.p[0],Math.min(v.p[1],curve(st.top,v.p[2])-.025),v.p[2]];} /* nothing pokes out through the roof or rear glass */
@@ -2064,36 +2114,82 @@ class Car{
   }
 }
 /* ---------- wires, debris, particles, skid marks, sound ---------- */
-/* gear levers: a round knob for the H-pattern stick, a T-grip for the automatic selector */
-function leverMesh(auto){
+/* gear levers: every car has its own H-pattern knob (m) and its own automatic selector (a).
+   'l' is a turned shape [height,radius] with a material, 'b' a block [x,y,z,wide,tall,deep].
+   13 leather, 1 gloss black, 5 chrome, 8 satin metal, 9 white, 4 red */
+const gait=(r,m=13)=>['l',[[0,r],[.035,r*.6],[.06,.016]],m],rod=(top,r,m)=>['l',[[.05,r+.001],[top,r]],m];
+const ball=(y,R,m,squash=1)=>['l',[-1,-.87,-.5,0,.5,.87,1].map(k=>[y+k*R*squash,Math.max(0,Math.sqrt(1-k*k))*R]),m];
+const SHIFTERS={
+  saloon:{ /* stitched leather pear with a chrome collar */
+    m:[gait(.052),rod(.2,.011,8),['l',[[.186,.016],[.2,.018]],5],['l',[[.2,.015],[.225,.027],[.255,.034],[.278,.026],[.29,0]],13]],
+    a:[gait(.055),rod(.2,.013,5),['l',[[.195,.02],[.225,.026],[.262,.024],[.275,0]],13],['b',0,.235,.027,.012,.035,.008,5]]},
+  e36:{ /* short and square shouldered, white cap with the stripe */
+    m:[gait(.06),rod(.185,.012,1),['l',[[.18,.018],[.2,.033],[.245,.034],[.262,.026],[.265,0]],13],['l',[[.262,.022],[.268,.018],[.27,0]],9],['b',.006,.2705,0,.004,.002,.03,4]],
+    a:[['b',0,.008,0,.1,.016,.14,5],gait(.05),rod(.19,.012,1),['b',0,.225,0,.048,.075,.062,13],['b',0,.266,0,.038,.008,.05,5],['b',-.027,.24,0,.008,.03,.02,1]]},
+  hatch:{ /* cheap and cheerful plastic */
+    m:[gait(.042,1),rod(.19,.01,1),ball(.212,.027,1),['l',[[.239,.01],[.242,0]],9]],
+    a:[gait(.042,1),rod(.19,.011,1),['l',[[.185,.014],[.25,.021],[.262,.012],[.264,0]],1],['b',0,.245,.021,.01,.018,.006,8]]},
+  van:{ /* long bent workhorse stick */
+    m:[gait(.065,1),['l',[[.05,.018],[.12,.016]],1],rod(.215,.013,1),['l',[[.208,.022],[.22,.04],[.25,.042],[.272,.028],[.276,0]],1]],
+    a:[gait(.062,1),rod(.21,.018,1),['b',0,.235,0,.105,.05,.052,1],['b',.055,.235,0,.008,.028,.026,4]]},
+  rv:{ /* tall chrome column with an old ivory knob */
+    m:[['l',[[0,.045],[.03,.02]],5],rod(.235,.009,5),ball(.255,.031,9)],
+    a:[['l',[[0,.045],[.03,.02]],5],rod(.225,.01,5),['b',0,.238,0,.11,.028,.028,9],['b',-.062,.238,0,.016,.036,.036,5],['b',.062,.238,0,.016,.036,.036,5]]},
+  hot:{ /* Golf style: a dimpled golf ball, or the chunky twin clutch grip */
+    m:[gait(.055),['b',0,.061,0,.036,.004,.036,4],rod(.198,.011,5),['l',[[.19,.016],[.205,.018]],5],['golf',.236,.036,9]],
+    a:[['b',0,.006,0,.09,.012,.13,1],gait(.052),['b',0,.061,0,.036,.004,.036,4],rod(.185,.012,5),['l',[[.18,.02],[.205,.026],[.255,.032],[.272,.022],[.276,0]],13],['b',0,.245,.031,.026,.06,.006,8],['b',-.033,.232,0,.008,.028,.022,5],['b',0,.278,0,.032,.004,.032,8]]},
+  ae86:{ /* thin tall eighties stick with a small round knob */
+    m:[gait(.05,1),rod(.23,.007,5),['l',[[.16,.007],[.175,.011],[.19,.007]],8],ball(.245,.025,13,1.15),['l',[[.272,.009],[.276,0]],4]],
+    a:[gait(.05,1),rod(.205,.009,5),['b',0,.22,0,.085,.032,.036,13],['b',.045,.22,0,.012,.018,.018,4],['b',0,.238,0,.05,.005,.028,5]]},
+  bus:{ /* a long floor stick, or the push-button drive box with its stubby selector */
+    m:[gait(.07,1),['l',[[.05,.022],[.1,.018]],1],rod(.232,.009,8),ball(.25,.033,1),['l',[[.278,.014],[.282,0]],9]],
+    a:[['b',0,.02,0,.17,.04,.19,1],['b',0,.044,.06,.11,.008,.035,8],['b',-.045,.05,.06,.022,.008,.022,4],['b',0,.05,.06,.022,.008,.022,9],['b',.045,.05,.06,.022,.008,.022,10],rod(.215,.014,8),['b',0,.238,0,.075,.046,.05,1],['b',0,.264,0,.05,.007,.032,10]]},
+  compact:{ /* the custom van: billet manual, and its own T grip selector */
+    m:[gait(.05),rod(.19,.013,5),['l',[[.188,.02],[.192,.028],[.208,.028],[.212,.021],[.222,.021],[.226,.028],[.262,.028],[.272,.018],[.274,0]],5],['l',[[.274,.012],[.277,0]],4]],
+    a:[gait(.05),rod(.2,.011,8),['l',[[.19,.014],[.215,.028],[.255,.03],[.275,.012],[.276,0]],13],['l',[[.22,.032],[.232,.032]],5]]}};
+function leverMesh(parts){
   const d=[];
   const v=(p,n,m)=>d.push(p[0],p[1],p[2],n[0],n[1],n[2],m,0,p[0],p[1],p[2]);
-  const ring=(y,r,k,N)=>[Math.cos(k/N*6.283)*r,y,Math.sin(k/N*6.283)*r];
-  function lathe(prof,m){
-    const N=12;
+  const quad=(p,n,m)=>{for(const i of[0,1,2,0,2,3])v(p[i],n[i],m);};
+  function lathe(prof,m,dimple){
+    const N=dimple?18:12;
     for(let j=0;j<prof.length-1;j++)for(let k=0;k<N;k++){
       const [y0,r0]=prof[j],[y1,r1]=prof[j+1];
-      const p=[ring(y0,r0,k,N),ring(y0,r0,k+1,N),ring(y1,r1,k+1,N),ring(y1,r1,k,N)];
-      for(const i of[0,1,2,0,2,3])v(p[i],V.norm([p[i][0],(r0-r1)*.02/Math.max(.01,y1-y0),p[i][2]]),m);
+      const ring=(y,r,k,j)=>{if(dimple&&(j+k)%2)r*=.9;return[Math.cos(k/N*6.283)*r,y,Math.sin(k/N*6.283)*r];};
+      const p=[ring(y0,r0,k,j),ring(y0,r0,k+1,j),ring(y1,r1,k+1,j+1),ring(y1,r1,k,j+1)];
+      quad(p,p.map(q=>V.norm([q[0],(r0-r1)*.02/Math.max(.01,y1-y0),q[2]])),m);
     }
   }
-  lathe([[0,.05],[.035,.03],[.06,.016]],13);      /* gaiter */
-  lathe([[.05,.012],[.2,.011]],8);                 /* shaft */
-  if(auto){
-    lathe([[.19,.014],[.215,.028],[.255,.03],[.275,.012],[.276,0]],13);
-    lathe([[.22,.032],[.232,.032]],5);
-  }else lathe([[.19,.012],[.205,.032],[.235,.04],[.262,.03],[.272,.008],[.273,0]],16);
+  for(const q of parts){
+    if(q[0]==='l')lathe(q[1],q[2]);
+    else if(q[0]==='golf'){const[,y,R,m]=q;lathe(Array.from({length:11},(_,i)=>{const a=(i/10-.5)*3.1416;return[y+Math.sin(a)*R,Math.cos(a)*R];}),m,true);}
+    else{
+      const[,x,y,z,w,h,e,m]=q,c=[x,y,z],s=[w/2,h/2,e/2];
+      for(let ax=0;ax<3;ax++)for(const sg of[-1,1]){
+        const a=(ax+1)%3,b=(ax+2)%3,n=[0,0,0];n[ax]=sg;
+        quad([[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{const p=c.slice();p[ax]+=sg*s[ax];p[a]+=i*s[a];p[b]+=j*s[b];return p;}),[n,n,n,n],m);
+      }
+    }
+  }
   const arr=new Float32Array(d);
   return{buf:buffer(arr),count:arr.length/11};
 }
-function helmMesh(){
-  const d=[],R=.165,r=.022,N=28,M=8;
+/* which look is fitted: in a headset it follows the gearbox, on a screen you can pick */
+let shifterLook='stock';
+const autoShifter=c=>c!==player?c.T.name==='compact':xrS?trans==='auto':shifterLook==='auto'||shifterLook==='stock'&&c.T.name==='compact';
+const leverCache={};
+function shifterFor(c){
+  const k=(SHIFTERS[c.T.name]?c.T.name:'saloon')+(autoShifter(c)?'a':'m');
+  return leverCache[k]||(leverCache[k]=leverMesh(SHIFTERS[k.slice(0,-1)][k.slice(-1)]));
+}
+function helmMesh(bus){
+  const d=[],R=bus?.24:.165,r=bus?.018:.022,N=28,M=8;
   const v=(p,n,m)=>d.push(p[0],p[1],p[2],n[0],n[1],n[2],m,0,p[0],p[1],p[2]);
   const q=(p,n,m)=>{for(const k of[0,1,2,0,2,3])v(p[k],n[k],m);};
   const tor=(i,j)=>{const a=i/N*6.283,b=j/M*6.283,n=[Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b)];return[[Math.cos(a)*R+n[0]*r,Math.sin(a)*R+n[1]*r,n[2]*r],n];};
   for(let i=0;i<N;i++)for(let j=0;j<M;j++){const c=[tor(i,j),tor(i+1,j),tor(i+1,j+1),tor(i,j+1)];q(c.map(x=>x[0]),c.map(x=>x[1]),13);}
   const flat=(pts,z,m)=>q(pts.map(p=>[p[0],p[1],z]),[[0,0,-1],[0,0,-1],[0,0,-1],[0,0,-1]],m);
-  for(const a of[0,3.14159,4.71239]){
+  for(const a of bus?[.42,2.72]:[0,3.14159,4.71239]){
     const c=Math.cos(a),s=Math.sin(a),p=(u,w)=>[c*u-s*w,s*u+c*w];
     flat([p(.04,-.03),p(R,-.018),p(R,.018),p(.04,.03)],-.006,8);
   }
@@ -2348,7 +2444,7 @@ function wiperMesh(){
   return{buf:buffer(arr),count:arr.length/11};
 }
 /* ---------- game ---------- */
-const noiseTex=noiseTexture(),leafTex=foliageTexture(),wheel=wheelMesh(),wheelCustom=wheelMesh(true),helm=helmMesh(),stick=leverMesh(false),selector=leverMesh(true);
+const noiseTex=noiseTexture(),leafTex=foliageTexture(),wheel=wheelMesh(),wheelCustom=wheelMesh(true),helm=helmMesh(),busHelm=helmMesh(true);
 const progWorld=program(worldVS,worldFS),progDepthW=program(depthWorldVS,depthWorldFS),progDepthM=program(depthModelVS,depthModelFS);
 const progCar=program(carVS,carFS),progGlass=program(glassVS,glassFS),progSky=program(skyVS,skyFS),progPart=program(partVS,partFS);
 const progDrops=program(dropVS,dropFS),wiper=wiperMesh();
@@ -2449,7 +2545,7 @@ function physics(c,dt){
   }
   const Fr=clamp(-ar*m*7.5,-mu,mu)*rearK*gripR*loose;
   const held=c===player&&c.park;
-  const power=c.wrecked?0:clamp(1-c.zone.front*.3,.18,1)*(c===player?{saloon:135000,hatch:112000,van:118000,rv:165000,hot:122000,compact:190000,ae86:128000,e36:150000}[c.T.name]:race&&c===race.npc?race.power:c.cop?190000:80000);
+  const power=c.wrecked?0:clamp(1-c.zone.front*.3,.18,1)*(c===player?{bus:170000,saloon:135000,hatch:112000,van:118000,rv:165000,hot:122000,compact:190000,ae86:128000,e36:150000}[c.T.name]:race&&c===race.npc?race.power:c.cop?190000:80000);
   let Fx=0;
   let pull_=1;
   if(c===player&&trans==='manual'&&vf>-.5){
@@ -2742,7 +2838,7 @@ function step(dt){
 }
 
 /* ---------- choosing what you drive ---------- */
-const NAMES={saloon:'Saloon',hatch:'Hatchback',van:'Van',rv:'RV',hot:'80s hot hatch',compact:'Light blue van',ae86:'86 coupe',e36:'E36 saloon'};
+const NAMES={saloon:'Saloon',hatch:'Hatchback',van:'Van',bus:'Bus',rv:'RV',hot:'80s hot hatch',compact:'Light blue van',ae86:'86 coupe',e36:'E36 saloon'};
 const VALVE=['closed','half','open'];
 let valve=2,popT=0,lastThr=0;
 function nextValve(){
@@ -2919,14 +3015,14 @@ function camera(dt){
   let eye,at,up=[0,1,0],near=.3,fov=fov0+clamp(Math.abs(c.vf||0)/220,0,.2),inside_=0;
   const f=[Math.sin(camPsi),0,-Math.cos(camPsi)];
   if(camMode<2){
-    const dist=camMode?5.0:7.2,hgt=camMode?1.75:2.6;
+    const big=c.T.name==='bus'?1:0,dist=(camMode?5.0:7.2)+big*4.5,hgt=(camMode?1.75:2.6)+big*1.4;
     const yaw=camPsi+look.yaw,g=[Math.sin(yaw),0,-Math.cos(yaw)];
     const reach=Math.hypot(dist,hgt-1)*look.zoom,el=clamp(Math.atan2(hgt-1,dist)+look.pitch,-.08,1.35);
     const ahead=3.5*Math.max(0,Math.cos(look.yaw));
     eye=[c.x-g[0]*reach*Math.cos(el),Math.max(.35,1+reach*Math.sin(el)+c.y*.5),c.z-g[2]*reach*Math.cos(el)];
     at=[c.x+f[0]*ahead,1.0,c.z+f[2]*ahead];
   } else if(camMode===2){
-    const z=isVan(c.T.name)?.66:-.04,y=isVan(c.T.name)?1.5:1.21;
+    const bus=c.T.name==='bus',z=bus?c.T.st.wind[1]-.94:isVan(c.T.name)?.66:-.04,y=bus?1.72:isVan(c.T.name)?1.5:1.21;
     eye=c.toWorld([.40,y,z]);at=c.toWorld([.27,y-.65,z+6]);up=[c.model[4],c.model[5],c.model[6]];near=.08;fov+=.14;inside_=1;
   } else if(camMode===3){
     eye=c.toWorld([0,1.35,.95]);at=c.toWorld([0,1.12,8]);up=[c.model[4],c.model[5],c.model[6]];
@@ -3045,8 +3141,9 @@ function shift(d){
 function moveLever(c,dt){
   const vf=c.vf||0,mph=Math.abs(vf)*2.237,rev=vf<-.5,idle=mph<1&&!(c.thr>0);
   let side=0,fore=0;
-  if(c.T.name==='compact'&&c===player&&trans==='auto')fore=SEL_FORE[selState(c)];
-  else if(c.T.name==='compact')fore=rev?.33:idle?1:-1;
+  const auto=autoShifter(c);
+  if(auto&&c===player&&trans==='auto')fore=SEL_FORE[selState(c)];
+  else if(auto)fore=rev?.33:idle?1:-1;
   else if(rev){side=1.7;fore=-1;}
   else if(!idle){
     const g=c===player?(trans==='manual'?Math.max(1,c.gear??1):c.autoG||1):bandFor(mph);
@@ -3054,13 +3151,13 @@ function moveLever(c,dt){
   }
   const L=c.lever||(c.lever={side:0,fore:0}),k=dt*9;
   const step_=(a,b)=>a+clamp(b-a,-k,k);
-  if(c.T.name!=='compact'&&Math.abs(side-L.side)>.01){
+  if(!auto&&Math.abs(side-L.side)>.01){
     /* back through neutral before crossing the gate */
     if(Math.abs(L.fore)>.01)L.fore=step_(L.fore,0);else L.side=step_(L.side,side);
   }else{L.side=step_(L.side,side);L.fore=step_(L.fore,fore);}
 }
 function leverModel(c){
-  const van=isVan(c.T.name),p=c.local(.07,.67+(van?.22:0),c.T.st.wind[1]-.5);
+  const p=c.local(.07,.67+cabLift(c.T.name),c.T.st.wind[1]-.5);
   const a=c.lever?c.lever.side*.17:0,t=c.lever?c.lever.fore*.3:0;
   const ca=Math.cos(a),sa=Math.sin(a),ct=Math.cos(t),st=Math.sin(t);
   const T=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,p[0],p[1],p[2],1]);
@@ -3069,8 +3166,9 @@ function leverModel(c){
   return mMul(c.model,mMul(T,mMul(X,Z)));
 }
 function helmModel(c){
-  const van=isVan(c.T.name),p=c.local(.42,.9+(van?.22:0),c.T.st.wind[1]-.44);
-  const a=c.wheelA??c.steer*5,t=.36,ca=Math.cos(a),sa=Math.sin(a),ct=Math.cos(t),st=Math.sin(t);
+  const p=c.local(.42,.9+cabLift(c.T.name),c.T.st.wind[1]-.44);
+  const a=c.wheelA??c.steer*5,t=c.T.name==='bus'?1.05:.36, /* a bus wheel lies nearly flat */
+    ca=Math.cos(a),sa=Math.sin(a),ct=Math.cos(t),st=Math.sin(t);
   const T=new Float32Array([1,0,0,0,0,ct,st,0,0,-st,ct,0,p[0],p[1],p[2],1]);
   const Z=new Float32Array([ca,-sa,0,0,sa,ca,0,0,0,0,1,0,0,0,0,1]);
   return mMul(c.model,mMul(T,Z));
@@ -3112,10 +3210,11 @@ function drawModels(p,depth){
     }
     if(!depth&&c===player){
       gl.uniform1f(p.u.uIn,1);
-      bindAttribs(p,helm.buf,11,CAR_LAYOUT);
+      const hm=c.T.name==='bus'?busHelm:helm;
+      bindAttribs(p,hm.buf,11,CAR_LAYOUT);
       gl.uniformMatrix4fv(p.u.uModel,false,helmModel(c));
-      if(!foot)gl.drawArrays(gl.TRIANGLES,0,helm.count);
-      const lv=(xrS?trans==='auto':c.T.name==='compact')?selector:stick;
+      if(!foot)gl.drawArrays(gl.TRIANGLES,0,hm.count);
+      const lv=shifterFor(c);
       bindAttribs(p,lv.buf,11,CAR_LAYOUT);
       gl.uniformMatrix4fv(p.u.uModel,false,leverModel(c));
       gl.drawArrays(gl.TRIANGLES,0,lv.count);
@@ -3172,7 +3271,7 @@ function drawEffects(vp,view){
     }
   }
   if(camMode===2){
-    const c=player,lift=isVan(c.T.name)?.22:0,z=c.T.st.wind[1]-.325,mph=Math.abs(c.vf||0)*2.237;
+    const c=player,lift=cabLift(c.T.name),z=c.T.st.wind[1]-.325,mph=Math.abs(c.vf||0)*2.237;
     [[.34,clamp(mph/140,0,1)],[.50,clamp((c.rpm||850)/7000,0,1)]].forEach(([gx,v])=>{
       const t=3.93-v*4.71,y=.932+lift,dx=Math.cos(t),dy=Math.sin(t)*.8;
       const w=(u,s)=>c.toWorld(c.local(gx+dx*u-dy*s,y+dy*u+dx*s,z));
@@ -3530,10 +3629,10 @@ function glyph(ch,mat){
 /* is the car's own +x the driver's right? */
 function sideSign(c){const m=c.model;return V.dot([m[0],m[1],m[2]],V.cross([m[8],m[9],m[10]],[m[4],m[5],m[6]]))>0?1:-1;}
 function drawGate(p,c){
-  const auto=trans==='auto',selector=xrS?auto:c.T.name==='compact'&&auto;
+  const auto=trans==='auto',selector=auto&&autoShifter(c);
   if(!selector&&!xrS)return;
-  const van=isVan(c.T.name),base=c.local(.07,.67+(van?.22:0),c.T.st.wind[1]-.5),sx=sideSign(c);
-  const put=(ch,lit,dz,dx=.085,size=1,y=base[1]+.2,z=base[2]+dz)=>{
+  const van=isVan(c.T.name),base=c.local(.07,.67+cabLift(c.T.name),c.T.st.wind[1]-.5),sx=sideSign(c);
+  const put=(ch,lit,dz,dx=.085,size=1,y=base[1]+.08,z=base[2]+dz)=>{
     const g=glyph(ch,lit?20:21),x=base[0]+dx;
     const M=new Float32Array([sx*size,0,0,0, 0,.45*size,.89*size,0, 0,.89,-.45,0, x,y,z,1]);
     bindAttribs(p,g.buf,11,CAR_LAYOUT);
@@ -3614,7 +3713,7 @@ function vrRig(){
     O=at(V.mul(recentre,-1));
     return{r,u,f,at,inv:new Float32Array([r[0],u[0],-f[0],0, r[1],u[1],-f[1],0, r[2],u[2],-f[2],0, -V.dot(r,O),-V.dot(u,O),V.dot(f,O),1])};
   }
-  let O=c.bike?c.toWorld([-Math.sin(c.lean||0)*.6,1.48,-.1]):c.toWorld([.40,van?1.5:1.21,van?.84:.14]); /* sat up toward the wheel */
+  let O=c.bike?c.toWorld([-Math.sin(c.lean||0)*.6,1.48,-.1]):c.toWorld(c.T.name==='bus'?[.4,1.72,c.T.st.wind[1]-.8]:[.40,van?1.5:1.21,van?.84:.14]); /* sat up toward the wheel */
   const inn=backSpot();
   if(inn){ /* up and about in the back: you face whichever way you have turned */
     O=c.toWorld([inn.x,inn.eye,inn.z]);
@@ -3791,10 +3890,12 @@ let xrHead=null;
 /* ---- hands on the wheel ---- */
 /* where a point sits on the wheel: across, up and out of its face */
 function onWheel(c,pos){
-  const van=isVan(c.T.name),p=c.bike?[0,1.05,.46]:c.local(.42,.9+(van?.22:0),c.T.st.wind[1]-.44),t=c.bike?1.3:.36,ct=Math.cos(t),st=Math.sin(t);
+  const van=isVan(c.T.name),p=c.bike?[0,1.05,.46]:c.local(.42,.9+cabLift(c.T.name),c.T.st.wind[1]-.44),t=c.bike?1.3:c.T.name==='bus'?1.05:.36,ct=Math.cos(t),st=Math.sin(t);
   const F=mMul(c.model,new Float32Array([1,0,0,0, 0,ct,st,0, 0,-st,ct,0, p[0],p[1],p[2],1]));
   const d=[pos[0]-F[12],pos[1]-F[13],pos[2]-F[14]];
-  return[0,4,8].map(i=>d[0]*F[i]+d[1]*F[i+1]+d[2]*F[i+2]);
+  const out=[0,4,8].map(i=>d[0]*F[i]+d[1]*F[i+1]+d[2]*F[i+2]);
+  if(!c.bike&&c.T.name==='bus'){out[0]/=1.45;out[1]/=1.45;} /* bigger rim */
+  return out;
 }
 function workWheel(src,hand,pos,squeeze){
   const c=player,[x,y,z]=onWheel(c,pos),ang=Math.atan2(y,x);
@@ -3813,14 +3914,15 @@ function workWheel(src,hand,pos,squeeze){
 }
 
 /* ---- handbrake lever beside the shifter ---- */
+const brakeStick=()=>leverCache.brake||(leverCache.brake=leverMesh([gait(.05),rod(.2,.011,8),['l',[[.19,.012],[.205,.032],[.235,.04],[.272,.008],[.273,0]],13]]));
 function brakePose(c){
-  const van=isVan(c.T.name),base=[.17,.63+(van?.22:0),c.T.st.wind[1]-.82],a=c.park?.7:1.3,ca=Math.cos(a),sa=Math.sin(a);
+  const van=isVan(c.T.name),base=[.17,.63+cabLift(c.T.name),c.T.st.wind[1]-.82],a=c.park?.7:1.3,ca=Math.cos(a),sa=Math.sin(a);
   const M=mMul(c.model,new Float32Array([1,0,0,0, 0,ca,sa,0, 0,-sa,ca,0, base[0],base[1],base[2],1]));
   return{M,base:[M[12],M[13],M[14]],knob:[M[4]*.24+M[12],M[5]*.24+M[13],M[6]*.24+M[14]]};
 }
 function drawBrake(p,c){
-  bindAttribs(p,stick.buf,11,CAR_LAYOUT);gl.uniform1f(p.u.uIn,1);
-  gl.uniformMatrix4fv(p.u.uModel,false,brakePose(c).M);gl.drawArrays(gl.TRIANGLES,0,stick.count);
+  bindAttribs(p,brakeStick().buf,11,CAR_LAYOUT);gl.uniform1f(p.u.uIn,1);
+  gl.uniformMatrix4fv(p.u.uModel,false,brakePose(c).M);gl.drawArrays(gl.TRIANGLES,0,brakeStick().count);
 }
 function setPark(on){
   if(!!player.park===on)return;
@@ -3996,7 +4098,7 @@ function startRace(){
   const npc=traffic.filter(c=>!c.wrecked).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
   if(!npc)return;
   race={p,npc,phase:'count',t:0,home:{s:roadS(p),d:lateral(p)},banner:'',won:false,
-    rude:false,react:.2+Math.random()*.22,power:{saloon:135000,hatch:112000,van:118000,hot:122000,compact:190000,rv:150000,ae86:128000,e36:150000}[p.T.name]*(.67+Math.random()*.2)}; /* down on power, to allow for your gear changes */
+    rude:false,react:.2+Math.random()*.22,power:{bus:170000,saloon:135000,hatch:112000,van:118000,hot:122000,compact:190000,rv:150000,ae86:128000,e36:150000}[p.T.name]*(.67+Math.random()*.2)}; /* down on power, to allow for your gear changes */
   place(p,DRAG_S,-1.75,1,0);place(npc,DRAG_S,1.75,1,0);
   p.park=false;p.sel='D';p.gear=1;p.autoG=1;p.axS=0;p.cut=0;
   updateChunks(DRAG_S,99);camPsi=p.psi;
@@ -4117,7 +4219,7 @@ function mirrorSetup(){
   return{quad,prog,fb:[0,1].map(()=>makeFBO(256,176,true,HDR_TYPE,gl.LINEAR))};
 }
 /* where the glass sits on each side of the car */
-const mirrorAt=(c,s)=>[s*1.025,(isVan(c.T.name)?1.2:1.04)+.007,c.T.st.wind[1]-.35];
+const mirrorAt=(c,s)=>[s*1.025,(c.T.name==='bus'?1.9:isVan(c.T.name)?1.2:1.04)+.007,c.T.st.wind[1]-.35];
 function mirrorPass(lightVP,pc){
   if(!mirrors)mirrors=mirrorSetup();
   const c=player,m=c.model,real=camPos;
@@ -5134,7 +5236,7 @@ drawExtras=function(p){
   if(!rv&&player.T.name==='rv'&&!(camMode>=2&&!foot))drawRVOutside(p);
   if(rv){if(!p.u.uVP)drawRVInside(p);} /* WebGL draws it in the pass below */
   else if(camMode===2&&!foot&&!player.bike&&!xrS){ /* the car's screen on the dashboard */
-    const c=player,y=isVan(c.T.name)?1.2:.98,z=c.T.st.wind[1]-.36,B=(x,yy,zz,w,h,d,col)=>cube(p,c.model,x,yy,zz,w,h,d,col);
+    const c=player,y=.98+cabLift(c.T.name),z=c.T.st.wind[1]-.36,B=(x,yy,zz,w,h,d,col)=>cube(p,c.model,x,yy,zz,w,h,d,col);
     B(.02,y,z,.24,.15,.02,[.01,.01,.012]);B(.02,y,z-.012,.215,.126,.004,[.02,.12,.3]);
     for(let i=0;i<3;i++)B(.02,y+.035-i*.014,z-.016,.03+i*.034,.012,.003,[.9,1.2,1.5]);
     B(.02,y-.022,z-.016,.075,.045,.003,[.9,1.2,1.5]);
@@ -5559,7 +5661,7 @@ drawExtras=function(p){
   }else if(inn){
     if(!inn.lying)standingBody(p,mMul(c.model,mMul(move(inn.x,inn.floor,inn.z),rotY(inn.yaw-yaw))),inn.eye-inn.floor);
   }else{ /* sat in the seat */
-    const van=isVan(c.T.name),x=c.bike?0:.4,e=c.bike?1.48:van?1.5:1.21,z=c.bike?-.1:van?.84:.14;
+    const van=isVan(c.T.name),bus=c.T.name==='bus',x=c.bike?0:.4,e=c.bike?1.48:bus?1.72:van?1.5:1.21,z=c.bike?-.1:bus?c.T.st.wind[1]-.8:van?.84:.14;
     cube(p,c.model,x,e-.43,z-.14,.38,.42,.18,TOP);cube(p,c.model,x,e-.68,z-.08,.34,.13,.24,JEANS);
     for(const s of[-1,1]){
       cube(p,c.model,x+s*.24,e-.38,z-.1,.1,.3,.11,TOP);
@@ -5578,6 +5680,11 @@ footStep=function(dt){
     if(c.crashAt==null){c.crashAt=time;continue;}
     if(time-c.crashAt>10){spawnTraffic(c,140,330);if(c.total<=.25){c.wrecked=false;c.crashAt=null;}}
   }
+};
+/* pick which of the car's own two shifters is fitted */
+$('bShifter').onclick=e=>{
+  shifterLook={stock:'manual',manual:'auto',auto:'stock'}[shifterLook];
+  $('bShifter').textContent='Shifter: '+shifterLook;e.currentTarget.blur();
 };
 /* ---------- adultnapping: traffic drivers, plus players who have switched it on; never your friends ---------- */
 let carry=null,runner=null;
@@ -5778,3 +5885,5 @@ choose=function(id){
   choiceKey=null;
 };
 </script>
+
+</body></html>
