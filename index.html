@@ -1617,9 +1617,26 @@ function buildTemplate(name){
     for(const s of[-1,1])box(s*.94,.86,-.6,.008,.09,2.9,10,PART_BODY,6); /* livery stripe */
   }
   /* engine bay, then cabin */
-  box(0,.56,cowl+.42,.55,.1,.32,12,PART_BODY,3);
+  if(name==='bus'){
+    /* a flat engine lying under the dash, wholly behind the nose: two opposed banks, finned barrels, rocker covers */
+    const ez=2.88;
+    box(0,.42,ez,.16,.09,.17,12,PART_BODY,2);                       /* crankcase */
+    for(const s of[-1,1]){
+      for(const dz of[-.085,.085]){
+        box(s*.27,.42,ez+dz,.11,.055,.055,8,PART_BODY);
+        for(let k=0;k<4;k++)box(s*(.2+k*.05),.42,ez+dz,.008,.082,.072,5,PART_BODY);
+        tube([[s*.06,.54,ez+dz],[s*.22,.56,ez+dz],[s*.36,.47,ez+dz]],.018,5,PART_BODY,5); /* intake runners */
+        tube([[s*.32,.36,ez+dz],[s*.32,.29,ez+dz],[s*.1,.27,ez-.2]],.022,8,PART_BODY,5); /* exhaust */
+      }
+      box(s*.44,.42,ez,.045,.082,.165,4,PART_BODY,2);               /* rocker cover */
+    }
+    box(0,.54,ez,.08,.035,.14,1,PART_BODY,2);                       /* flat plenum */
+    box(0,.42,ez+.18,.07,.07,.012,1,PART_BODY);box(0,.42,ez+.198,.035,.035,.006,5,PART_BODY); /* crank pulley */
+  }else{
+    box(0,.56,cowl+.42,.55,.1,.32,12,PART_BODY,3);
   box(-.15,.69,cowl+.42,.24,.04,.2,5,PART_BODY,2);box(.42,.67,cowl+.3,.12,.06,.12,1,PART_BODY);
-  box(.38,.69,cowl+.62,.1,.05,.08,9,PART_BODY);box(0,.55,z1-.27,.58,.16,.04,1,PART_BODY);
+  box(.38,.69,cowl+.62,.1,.05,.08,9,PART_BODY);}
+  if(name!=='bus')box(0,.55,z1-.27,.58,.16,.04,1,PART_BODY);
   /* ---- cabin ---- */
   const cabStart=verts.length;
   const van=isVan(name),bus=name==='bus',lift=cabLift(name),seatZ=bus?cowl-1.05:van?.55:-.18;
@@ -1636,7 +1653,7 @@ function buildTemplate(name){
     const y=v=>v+lift,zd=cowl-.3;
     const ring=(x,yy,z,r,mat)=>tube(Array.from({length:13},(_,i)=>[x+Math.cos(i/12*6.283)*r,yy+Math.sin(i/12*6.283)*r,z]),.006,mat,PART_BODY,4);
     /* a flat slab of a dash with a driver's binnacle, dials and rows of switches */
-    prism([D(.06,.9),D(-.3,.9),D(-.36,.84),D(-.34,.5),D(.06,.5)],-.84,.84,13);
+    prism([D(-.06,.9),D(-.3,.9),D(-.36,.84),D(-.34,.5),D(-.01,.5)],-.84,.84,13);
     prism([D(-.18,1.0),D(-.36,.99),D(-.38,.9),D(-.18,.9)],.14,.72,1);
     for(const gx of[.34,.5]){ring(gx,y(.932),cowl-.385,.064,8);tube([[gx,y(.932),cowl-.386],[gx-.035,y(.96),cowl-.386]],.004,18,PART_BODY,3);}
     for(let k=0;k<6;k++){box(.67+(k%2)*.07,y(.86-Math.floor(k/2)*.06),cowl-.37,.025,.019,.008,k===0?4:k===3?10:9,PART_BODY);}
